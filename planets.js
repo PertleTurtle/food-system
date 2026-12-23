@@ -341,6 +341,112 @@ void main(){
   outColor = vec4(min(col, vec3(al)), al);
 }`;
 
+// ---------- the rocket: a small ray-marched 3D model. Nose is +y, fins end at y = -.82 ----------
+const SHIP = `#version 300 es
+precision highp float;
+#define OCT 3
+in vec2 p;
+out vec4 outColor;
+uniform float uRad, uTime, uSeed, uHead, uPitch, uRoll, uThrust, uAlpha;
+uniform vec3 uLight, uGlow;
+${NOISE}
+${ROT}
+vec2 model(vec3 q){
+  float rr = length(q.xz), t = clamp((q.y + .55) / 1.55, 0., 1.);
+  float rad = .31 * pow(max(sin(3.14159 * (.2 + .8 * t)), 0.), .8);
+  vec2 res = vec2(max((rr - rad) * .7, max(q.y - 1., -.55 - q.y)), 1.);
+  float nz = max(rr - (.12 + (-.55 - q.y) * .45), max(q.y + .53, -.69 - q.y)) * .9;
+  if(nz < res.x) res = vec2(nz, 2.);
+  float sec = 2.0944, a = mod(atan(q.x, q.z), sec) - sec * .5; vec2 f = rr * vec2(cos(a), sin(a));
+  float fin = max(max(abs(f.y) - .026, dot(vec2(f.x - .2, q.y - .02), vec2(.857, .514))), max(f.x - .5, dot(vec2(f.x - .5, q.y + .82), vec2(-.6, -.8))));
+  if(fin * .85 < res.x) res = vec2(fin * .85, 3.);
+  return res;
+}
+void main(){
+  mat3 M = transpose(rz(uHead) * rx(uPitch) * ry(uRoll));
+  vec3 ro = M * vec3(p, 2.4), rd = M * vec3(0., 0., -1.);
+  float t = .6, best = 9., bt = 0.;
+  for(int i = 0; i < 56; i++){
+    float d = model(ro + rd * t).x;
+    if(d < best){ best = d; bt = t; }
+    if(d < .0015 || t > 4.2) break;
+    t += d;
+  }
+  float cover = clamp(1.2 - best * uRad, 0., 1.); vec3 col = vec3(0.);
+  if(cover > 0.){
+    vec3 q = ro + rd * bt; float m = model(q).y; vec3 n = vec3(0.);
+    for(int i = 0; i < 4; i++){ vec3 e = i == 0 ? vec3(1., -1., -1.) : i == 1 ? vec3(-1., -1., 1.) : i == 2 ? vec3(-1., 1., -1.) : vec3(1.); n += e * model(q + e * .004).x; }
+    n = normalize(n);
+    vec3 L = M * normalize(uLight), V = -rd, base = vec3(.96, .92, .84); float gloss = .55;
+    vec3 red = vec3(.93, .19, .12);
+    if(m > 2.5) base = red; else if(m > 1.5){ base = vec3(.3, .33, .36); gloss = .9; }
+    else {
+      if(q.y > .56) base = red;
+      if(abs(q.y + .2) < .05) base = red;
+      if(abs(q.y - .53) < .025 || abs(q.y + .5) < .03) { base = vec3(.62, .66, .7); gloss = 1.; }
+      float w = length(vec2(q.x, q.y - .2));
+      if(q.z > 0. && w < .15){ base = vec3(.7, .73, .76); gloss = 1.; if(w < .108){ base = mix(vec3(.03, .16, .24), vec3(.45, .85, 1.), smoothstep(-.1, .12, q.y - .2 + q.x * .5)); gloss = 1.6; } }
+      base *= 1. - .22 * (1. - smoothstep(.0, .012, abs(q.y - .02)));
+    }
+    float dif = max(0., dot(n, L)), back = max(0., dot(n, normalize(vec3(-L.x, L.y * .3, -L.z))));
+    col = base * base * (1.75 * dif + .13 + uGlow * .35 * back);
+    col += base * vec3(1., .45, .12) * uThrust * smoothstep(-.1, -.8, q.y) * 1.1 * (.35 + .65 * max(0., -n.y));
+    col += gloss * (pow(max(0., dot(reflect(-L, n), V)), 40.) * .9 + pow(1. - max(0., dot(n, V)), 4.) * .22 * (uGlow + .4));
+    col = sqrt(clamp(col / (1. + col * .22), 0., 1.));
+  }
+  // exhaust: glowing gas behind the nozzle
+  vec3 fire = vec3(0.); float len = .3 + 1.15 * uThrust, stop = cover > .5 ? bt : 4.6;
+  if(uThrust > .01) for(int i = 0; i < 22; i++){
+    float tt = .3 + float(i) * .195 + hash(vec3(gl_FragCoord.xy, 2.)) * .19; if(tt > stop) break;
+    vec3 q = ro + rd * tt; float k = (-.64 - q.y) / len; if(k < 0. || k > 1.) continue;
+    float w = .055 + .1 * sin(3.14159 * min(1., k * 1.25 + .28)), r = length(q.xz);
+    float d = exp(-r * r / (w * w)) * (1. - k) * (.55 + .9 * noise(vec3(q.x * 9., q.y * 6. + uTime * 17., q.z * 9.)));
+    fire += d * mix(vec3(1., .93, .72), mix(vec3(1., .5, .1), vec3(.95, .16, .06), smoothstep(.35, .9, k)), smoothstep(.0, .35, k));
+  }
+  fire *= uThrust * .75; fire = fire / (1. + fire * .35);
+  float fa = clamp(max(fire.r, max(fire.g, fire.b)), 0., 1.);
+  outColor = vec4(min(col * cover + fire, vec3(1.)), max(cover, fa)) * uAlpha;
+}`;
+
+// ---------- black hole: light bent around a dark disc, with a hot ring of gas ----------
+const HOLE = `#version 300 es
+precision highp float;
+#define OCT 4
+in vec2 p;
+out vec4 outColor;
+uniform float uTime, uSeed, uAlpha;
+uniform vec3 c1, c2;
+${NOISE}
+${ROT}
+void main(){
+  float b = length(p), rs = .385;
+  mat3 M = transpose(rz(-.32) * rx(.30));
+  vec3 x = M * vec3(p, 6.), v = M * vec3(0., 0., -1.);
+  vec3 hv = cross(x, v); float h2 = dot(hv, hv), a = 0.; vec3 col = vec3(0.); bool gone = false;
+  for(int i = 0; i < 90; i++){
+    float r = length(x); if(r < rs){ gone = true; break; } if(r > 6.6 && dot(x, v) > 0.) break;
+    float dt = clamp(r * .11, .03, .42); vec3 y = x;
+    v += -1.5 * rs * h2 * x / (r * r * r * r * r) * dt; x += v * dt;
+    if(y.y * x.y < 0.){
+      vec3 c = mix(y, x, y.y / (y.y - x.y)); float d = length(c.xz);
+      if(d > 1.02 && d < 3.7){
+        float an = atan(c.z, c.x) - uTime * 1.5 / pow(d, 1.5), k = (d - 1.02) / 2.68;
+        float swirl = noise(vec3(cos(an) * 2.2, sin(an) * 2.2, d * 4.5)) * .6 + noise(vec3(cos(an) * 5., sin(an) * 5., d * 13.)) * .5;
+        float glow = pow(1. - k, 1.7) * smoothstep(0., .06, k) * (.35 + 1.1 * swirl);
+        vec3 dir = normalize(vec3(-c.z, 0., c.x)); float beam = pow(1. + .62 * dot(dir, M * vec3(-1., 0., 0.)), 2.2);   // the side moving toward us is brighter
+        vec3 hot = mix(vec3(1., .96, .9), mix(vec3(1., .62, .28), c1, smoothstep(.25, .9, k) * .75), smoothstep(.0, .32, k));
+        float o = clamp(glow * 1.15, 0., 1.);
+        col += (1. - a) * hot * glow * beam * 1.5; a += (1. - a) * o * .85;
+      }
+    }
+  }
+  if(gone) a = 1.;
+  float ring = exp(-pow((b - 1.035) / .035, 2.)) * .75; col += vec3(1., .88, .74) * ring;
+  float fade = 1. - smoothstep(3.2, 4.1, b);
+  col = col / (1. + col * .3) * fade; a = clamp(max(a * fade, max(col.r, max(col.g, col.b))), 0., 1.);
+  outColor = vec4(min(col, vec3(a)), a) * uAlpha;
+}`;
+
 function hexToRgb(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
   const n = parseInt(m ? m[1] : 'cccccc', 16);
@@ -351,7 +457,7 @@ function hexToRgb(hex) {
 function createPlanetRenderer(canvas) {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!gl) return null;
-  let body, bakes, dust, fbo, maps, jobs, sharp;
+  let body, bakes, dust, ship, hole, fbo, maps, jobs, sharp;
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
   // Programs compile in the background; ready() says when one can be used without stalling the page.
   function program(vert, frag) {
@@ -373,7 +479,7 @@ function createPlanetRenderer(canvas) {
     return p;
   }
   function setup() {
-    body = program(QUAD, BODY); bakes = {}; dust = program(FULL, DUST);
+    body = program(QUAD, BODY); bakes = {}; dust = program(FULL, DUST); ship = program(QUAD, SHIP); hole = program(QUAD, HOLE);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -457,6 +563,17 @@ function createPlanetRenderer(canvas) {
       const u = body.u;
       gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1f(u.uTime, time);
       gl.uniform1i(u.uCol, 0); gl.uniform1i(u.uNor, 1);
+    },
+    // Extra objects with a shader of their own. Returns false until it has compiled.
+    special(kind, b, ext, set) {
+      const p = kind === 'ship' ? ship : hole; if (!p.ready()) return false;
+      const { u } = p; gl.useProgram(p.prog);
+      gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform2f(u.uPos, b.x, b.y);
+      gl.uniform1f(u.uRad, b.r); gl.uniform1f(u.uExt, ext); gl.uniform1f(u.uSeed, 1);
+      for (const k in set) set[k].length ? gl.uniform3fv(u[k], set[k]) : gl.uniform1f(u[k], set[k]);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (body.ok) gl.useProgram(body.prog);
+      return true;
     },
     draw(b) { // x, y, r in device pixels
       if (!body.ok) return;

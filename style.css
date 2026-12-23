@@ -35,6 +35,17 @@ h1 { font: 400 clamp(32px, 8.4vw, 46px)/1.05 var(--display); text-shadow: 0 2px 
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px 0 12px; margin-bottom: 10px;
   border: 0; border-radius: 22px; background: var(--panel); color: var(--ink); font: 600 16px/1 Figtree, system-ui, sans-serif; cursor: pointer;
 }
+#tools button {
+  position: absolute; top: calc(14px + var(--top)); right: var(--right); width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px;
+  display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--panel); color: var(--ink); font: 700 17px/1 Figtree, system-ui, sans-serif; cursor: pointer; z-index: 2;
+}
+#tools #spin { right: calc(var(--right) + 52px); }
+#spin span { display: none; }
+#sound[aria-pressed=false] .wave, #sound[aria-pressed=true] .mute { display: none; }
+.l0 #tools #spin { top: auto; bottom: calc(54px + var(--bottom)); left: 0; right: 0; margin: auto; width: max-content; height: 50px; padding: 0 24px 0 20px; border-radius: 25px; background: var(--ink); color: #0b1114; }
+.l0 #spin span { display: inline; }
+.side.l2 #tools #sound { right: calc(min(44vw, 460px) + var(--right) + 16px); }
+.side.l2 #tools #spin { right: calc(min(44vw, 460px) + var(--right) + 68px); }
 #hint { position: absolute; left: 0; right: 0; bottom: calc(20px + var(--bottom)); text-align: center; color: var(--soft); pointer-events: none; padding-inline: 16px; }
 
 #siblings { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 8px var(--right) calc(12px + var(--bottom)) var(--left); }
@@ -69,6 +80,6 @@ h2:focus-visible { outline: none; }
 .side #siblings { left: auto; width: calc(min(44vw, 460px) + var(--left) + var(--right)); }
 #error { position: absolute; inset: 0; margin: auto; height: max-content; max-width: 34em; padding: 24px; text-align: center; white-space: pre-line; }
 
-@media (hover: hover) { #back:hover, #siblings button:hover { background: #1b3841; } #link:hover { filter: brightness(1.1); } }
+@media (hover: hover) { #tools button:hover { background: #1b3841; } .l0 #tools #spin:hover { background: #fff; } #back:hover, #siblings button:hover { background: #1b3841; } #link:hover { filter: brightness(1.1); } }
 @media (max-height: 480px) { h1 { font-size: 26px; } #heading p { display: none; } #picture { flex-basis: 90px; } }
 @media (prefers-reduced-motion: reduce) { #sheet, #sheet.on { transition: none; transform: none; } }

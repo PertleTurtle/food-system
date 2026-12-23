@@ -7,7 +7,7 @@ Galaxy > solar system (category) > planet (restaurant). Everything shown comes f
 ## Run it
 `node serve.js`, then open http://localhost:5173. It also prints an address for phones on the same Wi-Fi.
 Opening index.html by double-clicking will not work, because browsers block reading the JSON that way.
-To put it online, upload `index.html`, `style.css`, `app.js`, `planets.js`, `restaurants.json` and `images/` to any static host.
+To put it online, upload `index.html`, `style.css`, `app.js`, `planets.js`, `rocket.js`, `restaurants.json` and `images/` to any static host.
 
 ## Edit restaurants.json, then refresh
 Category: `name`, `description`, `color` (its sun), `restaurants`.
@@ -27,5 +27,9 @@ Restaurant:
 
 `id` is used in the page address (`#brunch--the-coop`), so keep it stable if you share links.
 
-## After changing style.css, app.js or planets.js
+## After changing style.css or any .js file
 Raise the `?v=` numbers in `index.html`, so browsers load the new files instead of saved copies. `restaurants.json` does not need this.
+
+## The rocket and extras
+`rocket.js` flies the rocket, its smoke and its sound (off until the speaker button is tapped). The rocket and black hole are drawn in `planets.js`.
+"Surprise me", or tapping the black hole, picks a random restaurant. Visitors whose device asks for reduced motion get jumps instead of flights.

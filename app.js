@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 const stage = $('stage'), sky = $('sky'), bodies = $('bodies'), sheet = $('sheet'), labelBox = $('labels');
 const ctx = sky.getContext('2d');
-const renderer = createPlanetRenderer(bodies);
+const renderer = createPlanetRenderer(bodies), rocket = createRocket($('fx'));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -14,7 +14,7 @@ let W = 0, H = 0, dpr = 1, bodyScale = 2, side = false;
 let systems = [], Rg = 60, ax = 1, ay = 1, galaxyArt = null, data = null;
 let level = 0, sys = null, planet = null;          // where we are (or are flying to)
 const cam = { ox: 0, oy: 0, s: 1 };                // offset from the anchor body, and scale
-let nebula = null, gas = null, gasFade = 0, quality = 1, slow = 0, sheetTimer = 0;
+let nebula = null, gas = null, gasFade = 0, quality = 1, slow = 0, sheetTimer = 0, spinning = 0, meteor = { at: 3 };
 const drift = { x: 0, y: 0, px: null, py: 0, vx: 0, vy: 0, s: 1 };  // how far the stars have slid by
 let flight = null, orbitTime = 0, orbitSpeed = 1, hot = null;
 
@@ -48,7 +48,7 @@ function readData(json) {
 
 // ---------- layout ----------
 function place() {
-  const top = 118, bottom = 96, w = W - 32, h = Math.max(120, H - top - bottom);
+  const top = 118, bottom = 150, w = W - 32, h = Math.max(120, H - top - bottom);
   const ratio = (H - 214) / (W - 20);
   ax = ratio > 1 ? 1 : clamp(1 / ratio, 1, 1.9); ay = ratio > 1 ? clamp(ratio, 1, 1.4) : 1;
   const n = systems.length, pts = [];
@@ -73,17 +73,29 @@ function bodyPos(p) {
   const a = p.angle + orbitTime * .035;
   return [p.sys.x + Math.cos(a) * p.orbit * Rg * ax, p.sys.y + Math.sin(a) * p.orbit * Rg * ay];
 }
+const holeR = () => Math.min(W, H - 268) * .042;
+const holeOpen = () => systems.every(s => Math.hypot(s.x / ax, s.y / ay) > Rg + holeR() * 2);   // hidden if a system sits in the middle
+// Where the rocket rests: circling the galaxy's heart, circling a sun, or standing on a planet's north pole.
+function berth(lv, s, p, time, X, Y, S) {
+  if (lv === 2) {
+    const [wx, wy] = bodyPos(p), r = planetR(p) * S, size = r * .29, nx = -Math.sin(p.tilt), ny = -Math.cos(p.tilt), up = r * .936 + size * .75 * .936;
+    return { x: X(wx) + nx * up, y: Y(wy) + ny * up, nx, ny, size, head: p.tilt, pitch: .36, roll: time * .14 + p.seed, land: true, dust: p.colors[0].map(v => Math.round(v * 255)).join() };
+  }
+  const a = lv ? time * .5 + s.seed : time * .4, rx = lv ? Rg * .345 * ax : holeR() * 4.6, ry = lv ? Rg * .345 * ay : holeR() * 3.4;
+  const dx = -Math.sin(a) * rx, dy = Math.cos(a) * ry;
+  return { x: X((lv ? s.x : 0) + Math.cos(a) * rx), y: Y((lv ? s.y : 0) + Math.sin(a) * ry), nx: 0, ny: -1, size: lv ? Rg * S * .1 : clamp(Math.min(W, H) * .04, 15, 26) * S ** .6, head: Math.atan2(-dx, -dy), pitch: -.25, roll: a, land: false };
+}
 const planetR = p => Rg * .18 * p.size, sunR = () => Rg * .19;
 const anchor = () => level === 2 ? bodyPos(planet) : level === 1 ? [sys.x, sys.y] : [0, 0];
 
 // Resting camera for the current level: scale, and where on screen the anchor sits.
 function home() {
-  let s = 1, px = W / 2, py = H / 2 + 8;
+  let s = 1, px = W / 2, py = H / 2 - 16;
   if (level === 1) { s = Math.min((W - 20) / (2 * Rg * ax), (H - 214) / (2 * Rg * ay)); py = H / 2 + 14; }
   if (level === 2) {
-    const r = side ? Math.min(W * .19, H * .33) : Math.min(W * .29, H * .135);
+    const r = side ? Math.min(W * .19, H * .33) : Math.min(W * .28, H * .125);
     s = r / planetR(planet) * (planet.rings ? .8 : 1);
-    px = side ? (W - Math.min(W * .44, 460)) / 2 : W / 2; py = side ? H / 2 + 10 : 62 + r * 1.05;
+    px = side ? (W - Math.min(W * .44, 460)) / 2 : W / 2; py = side ? H / 2 + 26 : 96 + r;
   }
   return { s, ox: (W / 2 - px) / s, oy: (H / 2 - py) / s };
 }
@@ -92,10 +104,10 @@ let paintedFor = '';
 function resize() {
   W = stage.clientWidth; H = stage.clientHeight; dpr = Math.min(devicePixelRatio || 1, 3) * quality;
   bodyScale = renderer ? Math.max(2 * quality, dpr) : dpr; // at least 2x, so edges stay smooth
-  for (const [c, k] of [[sky, dpr], [bodies, bodyScale]]) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
+  for (const [c, k] of [[sky, dpr], [bodies, bodyScale], [$('fx'), Math.min(dpr, 2)]]) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
   side = W > H * 1.05 && W >= 600;
   stage.classList.toggle('side', side);
-  sheet.style.setProperty('--sheet-top', Math.round(62 + Math.min(W * .29, H * .135) * 2.2) + 'px');
+  sheet.style.setProperty('--sheet-top', Math.round(96 + Math.min(W * .28, H * .125) * 2.1) + 'px');
   if (!systems.length) return;
   place();
   const key = W + 'x' + H; if (key !== paintedFor) { paintedFor = key; paintGalaxy(); }
@@ -152,9 +164,9 @@ function drawStars(cx, cy, time) {
     for (const [x, y, r, a, tint, ph] of layer) {
       const sx = wrap(x * T - drift.x) * k + W / 2, sy = wrap(y * T - drift.y) * k + H / 2;
       if (sx < -40 || sy < -40 || sx > W + 40 || sy > H + 40) continue;
-      const lx = drift.vx * k * 2.2 - (sx - W / 2) * grow * 1.6, ly = drift.vy * k * 2.2 - (sy - H / 2) * grow * 1.6, len = moving ? Math.hypot(lx, ly) : 0;
+      const lx = drift.vx * k * 2.2 - (sx - W / 2) * grow * 3.4, ly = drift.vy * k * 2.2 - (sy - H / 2) * grow * 3.4, len = moving ? Math.hypot(lx, ly) : 0;
       if (len > 3) {
-        ctx.globalAlpha = a * fade * .75; ctx.strokeStyle = '#dff1f5'; ctx.lineWidth = r * 1.3;
+        ctx.globalAlpha = a * fade * .75; ctx.strokeStyle = ['#ffffff', '#bfe4ff', '#ffe3c4'][tint]; ctx.lineWidth = r * 1.3;
         ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + lx, sy + ly); ctx.stroke();
       } else {
         const big = r > .95; ctx.globalAlpha = a * fade * (big ? .75 + .25 * Math.sin(time * 1.4 + ph) : 1);
@@ -162,6 +174,16 @@ function drawStars(cx, cy, time) {
       }
     }
   });
+  if (!calm.matches) { // now and then, a shooting star
+    if (time > meteor.at) meteor = { at: time + 4 + Math.random() * 7, t0: time, x: Math.random() * W, y: Math.random() * H * .45, a: .35 + Math.random() * .5, d: Math.random() < .5 ? 1 : -1 };
+    const k = (time - meteor.t0) / .9;
+    if (k >= 0 && k < 1) {
+      const c = Math.cos(meteor.a) * meteor.d, q = Math.sin(meteor.a), L = Math.max(W, H) * .5, hx = meteor.x + c * L * k, hy = meteor.y + q * L * k, tail = 130 * Math.sin(Math.PI * k);
+      const grad = ctx.createLinearGradient(hx, hy, hx - c * tail, hy - q * tail); grad.addColorStop(0, '#fff'); grad.addColorStop(.2, 'rgba(190,232,255,.7)'); grad.addColorStop(1, 'rgba(190,232,255,0)');
+      ctx.globalAlpha = Math.sin(Math.PI * k); ctx.strokeStyle = grad; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - c * tail, hy - q * tail); ctx.stroke();
+      ctx.drawImage(starArt[1], hx - 13, hy - 13, 26, 26);
+    }
+  }
   ctx.globalAlpha = 1;
 }
 
@@ -198,7 +220,7 @@ function frame(now) {
     cam.ox = x; cam.oy = y; cam.s = W / w;
     if (t === 1) { Object.assign(cam, home0(flight.to)); flight = null; }
   }
-  const [bx, by] = anchor(), cx = bx + cam.ox, cy = by + cam.oy, S = cam.s;
+  const [bx, by] = anchor(), S = cam.s, [jx, jy] = rocket.shake(now / 1000), cx = bx + cam.ox + jx / S, cy = by + cam.oy + jy / S;
   const X = x => (x - cx) * S + W / 2, Y = y => (y - cy) * S + H / 2;
   const sysS = Math.min((W - 20) / (2 * Rg * ax), (H - 214) / (2 * Rg * ay));
   const g1 = clamp(Math.log(S) / Math.log(sysS), 0, 1), g2 = clamp(Math.log(S / sysS) / Math.log(4), 0, 1);
@@ -215,6 +237,7 @@ function frame(now) {
   if (hd) renderer.begin(time);
   const draw = b => { b.x *= bodyScale; b.y *= bodyScale; b.r *= bodyScale; (hd ? renderer.draw : paint)(b); };
 
+  if (hd && g1 < 1 && holeOpen()) renderer.special('hole', { x: X(0) * bodyScale, y: Y(0) * bodyScale, r: holeR() * S * bodyScale }, 4.2, { uTime: time, uAlpha: (1 - g1) * gasFade, c1: [1, .42, .3] });
   for (const s of systems) {
     s.vis = mix(s.vis, !sys || sys === s || (flight && flight.hop && level === 1) ? 1 : 0, 1 - Math.exp(-dt * 5));
     const x = X(s.x), y = Y(s.y), R = Rg * S * 1.5, v = Math.max(s.vis, 1 - g1);
@@ -226,7 +249,8 @@ function frame(now) {
       ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R); ctx.restore();
       ctx.strokeStyle = `rgba(253,246,234,${.24 * v * (1 - g2 * .7)})`; ctx.lineWidth = .8;
       for (const p of s.planets) { ctx.beginPath(); ctx.ellipse(x, y, p.orbit * Rg * S * ax, p.orbit * Rg * S * ay, 0, 0, TAU); ctx.stroke(); }
-      draw({ x, y, r: sunR() * S, style: 'sun', colors: [s.color], seed: s.seed, alpha: v * (1 - g2 * .45) });
+      s.kick = (s.kick || 0) * Math.exp(-dt * 5);
+      draw({ x, y, r: sunR() * S * (1 + s.kick * .55), style: 'sun', colors: [s.color], seed: s.seed, alpha: v * (1 - g2 * .45) });
     }
     setLabel(s.el, x, y + Rg * S * ay * .98 + 6, clamp(2.1 - g1 * 3, 0, 1), hot === s);
     for (const p of s.planets) {
@@ -240,7 +264,16 @@ function frame(now) {
       setLabel(p.el, sx, sy + r * (p.rings ? 1.35 : 1.12) + 6, near, hot === p);
     }
   }
+
+  const view = { cx, cy, S, W, H };
+  toScreen = [X, Y, S, time];
+  rocket.update(now, dt, () => berth(level, sys, planet, time, X, Y, S), view, calm.matches);
+  rocket.drawFx(view, dt, Math.min(dpr, 2));
+  const k = rocket.ship, glow = sys ? sys.color : [.7, .8, 1];
+  if (!hd) rocket.drawPlain(Math.min(dpr, 2));
+  else renderer.special('ship', { x: k.x * bodyScale, y: k.y * bodyScale, r: k.size * bodyScale }, 2.3, { uTime: time, uHead: k.head, uPitch: k.pitch, uRoll: k.roll, uThrust: k.thrust * (.9 + .1 * Math.sin(time * 47)), uAlpha: k.alpha, uLight: [-.5, .55, .7], uGlow: glow });
 }
+let toScreen = null;
 const home0 = to => ({ ox: to[0], oy: to[1], s: W / to[2] });
 
 // ---------- flying ----------
@@ -270,12 +303,19 @@ function flyCam(target, out, ms, hop) {
 }
 function go(lv, s, p, opt = {}) {
   const [x0, y0] = level === 0 || sys ? anchor() : [0, 0];
-  const moved = lv !== level || s !== sys || p !== planet;
+  const moved = lv !== level || s !== sys || p !== planet, was = [level, sys, planet], kind = lv > level ? 'in' : lv < level ? 'out' : 'hop';
+  spinning++;
   level = lv; sys = lv > 0 ? s : null; planet = lv > 1 ? p : null; hot = null;
   if (planet) renderer?.sharpen(planet, side || W * dpr > 1000 ? 768 : 512);
   const [x1, y1] = anchor();
   cam.ox += x0 - x1; cam.oy += y0 - y1;
-  if (opt.jump) { flight = null; Object.assign(cam, home()); } else flyCam(home(), opt.out, opt.ms, opt.hop);
+  if (opt.jump) { flight = null; Object.assign(cam, home()); }
+  else {
+    const far = Math.abs(lv - was[0]) > 1 || (lv === 2 && was[0] === 2 && !opt.hop);   // across the whole galaxy
+    flyCam(home(), opt.out, opt.ms || (moved && !opt.hop ? (far ? 3000 : opt.out ? 1250 : 1750) : 0), opt.hop);
+    if (moved) rocket.start(toScreen && (() => berth(...was, toScreen[3], ...toScreen.slice(0, 3))), flight.ms + (lv === 2 ? 1000 : 450), kind);
+  }
+  if (opt.jump) rocket.skip();
   if (moved || opt.jump) showUI(opt);
 }
 const goHome = () => go(level, sys, planet, { out: true });
@@ -287,6 +327,21 @@ function sibling(step, opt) {
   const next = list[(i + step + list.length) % list.length];
   opt = { ...opt, hop: true };
   level === 2 ? go(2, sys, next, opt) : go(1, next, null, opt);
+}
+
+// Picks a restaurant: the galaxy flickers between categories, then the rocket goes for it.
+function surprise() {
+  const all = systems.flatMap(s => s.planets).filter(p => p !== planet); if (!all.length) return;
+  const pick = all[Math.floor(Math.random() * all.length)], ticket = ++spinning;
+  const leave = () => { hot = null; go(2, pick.sys, pick, { hop: level === 2 && pick.sys === sys }); };
+  if (level || calm.matches || systems.length < 2) return leave();
+  flight = null; Object.assign(cam, home());
+  let i = pick.sys.i - 10 + systems.length * 10, n = 0;
+  (function tick() {
+    if (ticket !== spinning) { hot = null; return; }           // the visitor went somewhere else
+    hot = systems[i % systems.length]; hot.kick = 1; rocket.tone(420 + n * 45, .1, .09, 'triangle');
+    n++ < 10 ? (i++, setTimeout(tick, 70 + n * n * 2.6)) : setTimeout(() => ticket === spinning && leave(), 420);
+  })();
 }
 
 // ---------- panels ----------
@@ -351,6 +406,7 @@ function showUI(opt = {}) {
   $('back').hidden = !level; $('back').lastElementChild.textContent = level === 2 ? sys.name : 'Galaxy';
   $('hint').textContent = touch ? 'Tap or pinch a system to zoom in' : 'Click or scroll on a system to zoom in';
   $('hint').hidden = level > 0;
+  for (const n of [0, 1, 2]) stage.classList.toggle('l' + n, n === level);
   const list = level === 2 ? sys.planets : systems, me = level === 2 ? planet : sys;
   $('siblings').hidden = !level || list.length < 2;
   $('prev').hidden = list.length === 2;  // with two, both ways lead to the same place
@@ -360,8 +416,9 @@ function showUI(opt = {}) {
   }
   clearTimeout(sheetTimer);
   const arrive = () => { fillSheet(planet); sheet.classList.add('on'); sheet.inert = false; if (!opt.keepFocus) $('name').focus({ preventScroll: true }); };
-  if (level !== 2 || (opt.hop && !calm.matches)) { sheet.classList.remove('on'); sheet.inert = true; }
-  if (level === 2) { if (opt.hop && !calm.matches) sheetTimer = setTimeout(arrive, 1150); else arrive(); }
+  const glide = !opt.jump && !calm.matches;
+  if (level !== 2 || glide) { sheet.classList.remove('on'); sheet.inert = true; }
+  if (level === 2) { if (glide) sheetTimer = setTimeout(arrive, flight.ms * .9); else arrive(); }
   const key = level === 2 ? planet.key : level ? sys.key : '';
   if (location.hash.slice(1) !== key) location.hash = key;  // so the phone's Back button zooms out
 }
@@ -385,6 +442,7 @@ function nearest(px, py) { // closest thing one level in, with its distance in b
   }
   return { best, hit: dist <= 1 ? best : null };
 }
+const overHole = (px, py) => { const [x, y] = screenPos(0, 0); return level === 0 && holeOpen() && Math.hypot(px - x, py - y) < Math.max(34, holeR() * cam.s * 2.4); };
 const enter = (b, opt) => level === 0 ? go(1, b, null, opt) : go(2, sys, b, opt);
 function zoomAt(px, py, f) {
   const base = home().s, s1 = clamp(cam.s * f, base * (level ? .16 : .6), base * (level === 2 ? 1.35 : 7));
@@ -416,7 +474,7 @@ stage.addEventListener('pointerdown', e => {
 });
 addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId);
-  if (!p) { if (e.pointerType === 'mouse' && systems.length) { hot = e.target.closest('#sheet, button') ? null : nearest(e.clientX, e.clientY).hit; stage.style.cursor = hot ? 'pointer' : ''; } return; }
+  if (!p) { if (e.pointerType === 'mouse' && systems.length) { hot = e.target.closest('#sheet, button') ? null : nearest(e.clientX, e.clientY).hit; stage.style.cursor = hot || (!e.target.closest('#sheet, button') && overHole(e.clientX, e.clientY)) ? 'pointer' : ''; } return; }
   const dtm = Math.max(1, e.timeStamp - (p.t || e.timeStamp - 16));
   g.vx = mix(g.vx, (e.clientX - p.x) / dtm, .4); g.lastMove = e.timeStamp;
   p.x = e.clientX; p.y = e.clientY; p.t = e.timeStamp;
@@ -434,7 +492,7 @@ function release(e) {
   const q = g; g = null;
   if (!q.live) return;
   if (q.multi) return settle((q.focal || q.mid).x, (q.focal || q.mid).y, cam.s / q.s);
-  if (e.type === 'pointerup' && q.far < 8) { const { hit } = nearest(q.x, q.y); return hit ? enter(hit) : settle(q.x, q.y, 1); }
+  if (e.type === 'pointerup' && q.far < 8) { const { hit } = nearest(q.x, q.y); return hit ? enter(hit) : overHole(q.x, q.y) ? surprise() : settle(q.x, q.y, 1); }
   const dx = e.clientX - q.x, dy = e.clientY - q.y, v = e.timeStamp - (q.lastMove || 0) < 80 ? q.vx : 0;
   if (e.type === 'pointerup' && level && Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > 70 || Math.abs(v) > .45 && dx * v > 0)) return sibling(dx < 0 ? 1 : -1, { out: true });
   settle(q.x, q.y, 1);
@@ -458,6 +516,8 @@ stage.addEventListener('wheel', e => {
 for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault()); // iOS page zoom
 
 $('back').onclick = () => up();
+$('spin').onclick = surprise;
+$('sound').onclick = e => { const on = rocket.sound(); e.currentTarget.setAttribute('aria-pressed', on); };
 $('prev').onclick = () => sibling(-1, { keepFocus: true });
 $('next').onclick = () => sibling(1, { keepFocus: true });
 addEventListener('keydown', e => {
@@ -483,7 +543,7 @@ function start(json) {
   renderer?.prepare(systems.flatMap(s => s.planets));
   resize();
   if (location.hash.length > 1) readHash(true);
-  else { showUI(); cam.s = .22; flyCam(home(), true, 2200); }
+  else { showUI(); cam.s = .22; Object.assign(rocket.ship, { x: W / 2, y: H * 1.15, size: 60 }); flyCam(home(), true, 2200); if (!calm.matches) rocket.start(null, 2800, 'in'); }
   requestAnimationFrame(frame);
 }
 fetch('restaurants.json', { cache: 'no-store' })
