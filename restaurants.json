@@ -1,0 +1,222 @@
+{
+  "title": "Our food galaxy",
+  "subtitle": "Every system is a craving. Pick one and fly in.",
+  "categories": [
+    {
+      "id": "foreign",
+      "name": "Foreign",
+      "description": "Flavors from other worlds",
+      "color": "#a98bff",
+      "restaurants": [
+        {
+          "id": "sakura-sushi",
+          "name": "Sakura Sushi",
+          "tagline": "Sushi, Japanese",
+          "description": "A tiny counter where the chef picks for you. Go early, sit at the bar, and let the nigiri keep coming until you tap out.",
+          "favorite": "Salmon nigiri and a spicy tuna roll",
+          "price": "$$$",
+          "link": "https://www.google.com/maps/search/sushi+restaurant",
+          "image": "",
+          "planet": { "style": "bands", "colors": ["#fff3e6", "#ff8a5c", "#20382f", "#ffc9a8"], "size": 1.1 }
+        },
+        {
+          "id": "ramen-nebula",
+          "name": "Ramen Nebula",
+          "tagline": "Ramen, Japanese",
+          "description": "Rich, slow-simmered broth and springy noodles. The rainy-day pick, and the reason we own so many napkins.",
+          "favorite": "Tonkotsu with an extra egg",
+          "price": "$$",
+          "link": "https://www.google.com/maps/search/ramen",
+          "image": "",
+          "planet": { "style": "swirl", "colors": ["#f6d58a", "#c9762f", "#fff0c4", "#7a3413"], "size": 0.95 }
+        },
+        {
+          "id": "bombay-orbit",
+          "name": "Bombay Orbit",
+          "tagline": "Curry house, Indian",
+          "description": "Big flavors, bigger portions, and garlic naan that shows up still puffed. Order one more curry than you think you need.",
+          "favorite": "Butter chicken with garlic naan",
+          "price": "$$",
+          "link": "https://www.google.com/maps/search/indian+restaurant",
+          "image": "",
+          "planet": { "style": "continents", "colors": ["#d9541e", "#f4a63a", "#7fa23c", "#ffe9c7"], "size": 1.05, "rings": true }
+        },
+        {
+          "id": "falafel-moon",
+          "name": "Falafel Moon",
+          "tagline": "Falafel, Mediterranean",
+          "description": "A walk-up window with crisp falafel, bright pickles and a line that moves fast.",
+          "favorite": "Falafel wrap, extra tahini",
+          "price": "$",
+          "link": "https://www.google.com/maps/search/falafel",
+          "image": "",
+          "planet": { "type": "moon", "style": "craters", "colors": ["#b98545", "#7c5226", "#d8ad6b", "#8a9a4a"] }
+        }
+      ]
+    },
+    {
+      "id": "fast-food",
+      "name": "Fast food",
+      "description": "Dinner at light speed",
+      "color": "#ffc629",
+      "restaurants": [
+        {
+          "id": "mcdonalds",
+          "name": "McDonald's",
+          "tagline": "Burgers and fries",
+          "description": "The late-night classic. Fries first, straight out of the bag, before anyone makes it home.",
+          "favorite": "Big Mac and large fries",
+          "price": "$",
+          "link": "https://www.mcdonalds.com",
+          "image": "",
+          "planet": { "style": "burger", "colors": ["#e0983f", "#6b3417", "#74b03a", "#ffc629"], "size": 1.2 }
+        },
+        {
+          "id": "taco-bell",
+          "name": "Taco Bell",
+          "tagline": "Tacos and burritos",
+          "description": "For when the group chat says \"tacos?\" at 11pm. Sauce packets are a food group.",
+          "favorite": "Crunchwrap Supreme",
+          "price": "$",
+          "link": "https://www.tacobell.com",
+          "image": "",
+          "planet": { "style": "continents", "colors": ["#7b3fa0", "#f2b441", "#79b84a", "#f7d9ff"], "size": 1 }
+        },
+        {
+          "id": "wendys",
+          "name": "Wendy's",
+          "tagline": "Burgers and Frostys",
+          "description": "Square burgers, and a Frosty that doubles as a fry dip. We don't make the rules.",
+          "favorite": "Fries dipped in a Frosty",
+          "price": "$",
+          "link": "https://www.wendys.com",
+          "image": "",
+          "planet": { "type": "moon", "style": "marble", "colors": ["#c8a58a", "#8d6248", "#f1ded0", "#d7313c"] }
+        }
+      ]
+    },
+    {
+      "id": "pizza",
+      "name": "Pizza joints",
+      "description": "Round worlds, extra cheese",
+      "color": "#ff4d3d",
+      "restaurants": [
+        {
+          "id": "pizza-hut",
+          "name": "Pizza Hut",
+          "tagline": "Pan pizza",
+          "description": "Thick, buttery pan crust and a whole lot of nostalgia. Best shared, rarely actually shared.",
+          "favorite": "Pepperoni pan pizza",
+          "price": "$$",
+          "link": "https://www.pizzahut.com",
+          "image": "",
+          "planet": { "style": "pizza", "colors": ["#f7c65a", "#c8371f", "#b5291c", "#d98a3a"], "size": 1.2 }
+        },
+        {
+          "id": "dominos",
+          "name": "Domino's",
+          "tagline": "Delivery pizza",
+          "description": "The reliable one. Watch the tracker like it's a rocket launch.",
+          "favorite": "Thin crust with mushrooms",
+          "price": "$",
+          "link": "https://www.dominos.com",
+          "image": "",
+          "planet": { "style": "pizza", "colors": ["#f3d9a0", "#d94a2b", "#6b4a35", "#4e7f3a"], "size": 0.95 }
+        },
+        {
+          "id": "corner-slice",
+          "name": "Corner Slice",
+          "tagline": "New York style slices",
+          "description": "Paper plates, folding slices and a slightly wobbly table. Perfect.",
+          "favorite": "Plain cheese slice, folded",
+          "price": "$",
+          "link": "https://www.google.com/maps/search/pizza+by+the+slice",
+          "image": "",
+          "planet": { "type": "moon", "style": "craters", "colors": ["#f5cf74", "#d9682c", "#fff0b8", "#5d8f3b"] }
+        }
+      ]
+    },
+    {
+      "id": "bougie",
+      "name": "Bougie",
+      "description": "Worth wearing real shoes for",
+      "color": "#e8a7c8",
+      "restaurants": [
+        {
+          "id": "gilded-ribeye",
+          "name": "The Gilded Ribeye",
+          "tagline": "Steakhouse",
+          "description": "Dim lights, heavy cutlery and a steak that needs its own plate. Save it for birthdays and big news.",
+          "favorite": "Medium-rare ribeye with truffle fries",
+          "price": "$$$$",
+          "link": "https://www.google.com/maps/search/steakhouse",
+          "image": "",
+          "planet": { "style": "marble", "colors": ["#a3242f", "#5c1019", "#ffd9cf", "#e6b7a8"], "size": 1.2, "rings": true }
+        },
+        {
+          "id": "olive-garden",
+          "name": "Olive Garden",
+          "tagline": "Italian",
+          "description": "Unlimited breadsticks are a luxury and we will not be hearing otherwise.",
+          "favorite": "Breadsticks, then chicken alfredo",
+          "price": "$$",
+          "link": "https://www.olivegarden.com",
+          "image": "",
+          "planet": { "style": "continents", "colors": ["#6f8a35", "#e9dfb4", "#b9452f", "#fbf6dd"], "size": 1.05 }
+        },
+        {
+          "id": "le-petit-comet",
+          "name": "Le Petit Comet",
+          "tagline": "French bistro",
+          "description": "Candlelight, a menu we can't pronounce, and dessert that arrives on fire.",
+          "favorite": "Steak frites and crème brûlée",
+          "price": "$$$",
+          "link": "https://www.google.com/maps/search/french+bistro",
+          "image": "",
+          "planet": { "type": "moon", "style": "swirl", "colors": ["#ead3c0", "#8a2f52", "#fff5ea", "#5a1c36"] }
+        }
+      ]
+    },
+    {
+      "id": "breakfast",
+      "name": "Breakfast",
+      "description": "Sunrise on every planet",
+      "color": "#5fc9d8",
+      "restaurants": [
+        {
+          "id": "waffle-house",
+          "name": "Waffle House",
+          "tagline": "All-day diner",
+          "description": "Open always, judged never. The hash browns have their own vocabulary and it's worth learning.",
+          "favorite": "Pecan waffle, hash browns covered",
+          "price": "$",
+          "link": "https://www.wafflehouse.com",
+          "image": "",
+          "planet": { "style": "waffle", "colors": ["#eab154", "#a5601d", "#ffe08a", "#7a3e10"], "size": 1.15 }
+        },
+        {
+          "id": "ihop",
+          "name": "IHOP",
+          "tagline": "Pancakes",
+          "description": "A stack for the table, plus a stack for you. Try every syrup, regret nothing.",
+          "favorite": "Buttermilk stack with blueberry syrup",
+          "price": "$$",
+          "link": "https://www.ihop.com",
+          "image": "",
+          "planet": { "style": "bands", "colors": ["#f0c987", "#b8702f", "#3f5fa8", "#fbe6bd"], "size": 1 }
+        },
+        {
+          "id": "krispy-kreme",
+          "name": "Krispy Kreme",
+          "tagline": "Doughnuts",
+          "description": "If the light is on, we are stopping. That is the whole policy.",
+          "favorite": "Original Glazed, still warm",
+          "price": "$",
+          "link": "https://www.krispykreme.com",
+          "image": "",
+          "planet": { "style": "glaze", "colors": ["#d99a4e", "#ff8fb4", "#ffffff", "#4cc3d9"], "size": 0.95, "rings": true }
+        }
+      ]
+    }
+  ]
+}
