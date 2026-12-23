@@ -26,3 +26,6 @@ Restaurant:
 | `planet.type` | `moon` for a smaller body |
 
 `id` is used in the page address (`#brunch--the-coop`), so keep it stable if you share links.
+
+## After changing style.css, app.js or planets.js
+Raise the `?v=` numbers in `index.html`, so browsers load the new files instead of saved copies. `restaurants.json` does not need this.
