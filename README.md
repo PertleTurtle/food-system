@@ -1,5 +1,7 @@
 # Our food galaxy
 
+Live site: https://pertleturtle.github.io/food-system/ (updates a minute or so after each push to `main`)
+
 Galaxy > solar system (category) > planet (restaurant). Everything shown comes from `restaurants.json`.
 
 ## Run it
