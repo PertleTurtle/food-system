@@ -3,218 +3,225 @@
   "subtitle": "Every system is a craving. Pick one and fly in.",
   "categories": [
     {
-      "id": "foreign",
-      "name": "Foreign",
+      "id": "world-cuisine",
+      "name": "World Cuisine",
       "description": "Flavors from other worlds",
       "color": "#a98bff",
       "restaurants": [
         {
-          "id": "sakura-sushi",
-          "name": "Sakura Sushi",
-          "tagline": "Sushi, Japanese",
-          "description": "A tiny counter where the chef picks for you. Go early, sit at the bar, and let the nigiri keep coming until you tap out.",
-          "favorite": "Salmon nigiri and a spicy tuna roll",
-          "price": "$$$",
-          "link": "https://www.google.com/maps/search/sushi+restaurant",
+          "id": "ichiban",
+          "name": "Ichiban",
+          "tagline": "Japanese sushi and steak house, Sussex",
+          "description": "A local, family-owned Japanese restaurant with sushi, steak house dinners and lunch specials. Beer, wine and sake too. Closed Mondays.",
+          "favorite": "Sushi, or the Japanese lunch special",
+          "link": "https://sussexichiban.com/",
           "image": "",
-          "planet": { "style": "bands", "colors": ["#fff3e6", "#ff8a5c", "#20382f", "#ffc9a8"], "size": 1.1 }
+          "planet": {
+            "style": "bands",
+            "colors": ["#fff3e6", "#ff8a5c", "#20382f", "#ffc9a8"],
+            "size": 1.1
+          }
         },
         {
-          "id": "ramen-nebula",
-          "name": "Ramen Nebula",
-          "tagline": "Ramen, Japanese",
-          "description": "Rich, slow-simmered broth and springy noodles. The rainy-day pick, and the reason we own so many napkins.",
-          "favorite": "Tonkotsu with an extra egg",
-          "price": "$$",
-          "link": "https://www.google.com/maps/search/ramen",
+          "id": "indian-village",
+          "name": "Indian Village",
+          "tagline": "Indian restaurant and bar, Waukesha",
+          "description": "A sit-down Indian restaurant and bar that also does catering and events. They suggest booking a table ahead of time.",
+          "link": "https://waukesha.indianvillagegreenfield.com/",
           "image": "",
-          "planet": { "style": "swirl", "colors": ["#f6d58a", "#c9762f", "#fff0c4", "#7a3413"], "size": 0.95 }
+          "planet": {
+            "style": "continents",
+            "colors": ["#d9541e", "#f4a63a", "#7fa23c", "#ffe9c7"],
+            "size": 1.05,
+            "rings": true
+          }
         },
         {
-          "id": "bombay-orbit",
-          "name": "Bombay Orbit",
-          "tagline": "Curry house, Indian",
-          "description": "Big flavors, bigger portions, and garlic naan that shows up still puffed. Order one more curry than you think you need.",
-          "favorite": "Butter chicken with garlic naan",
-          "price": "$$",
-          "link": "https://www.google.com/maps/search/indian+restaurant",
+          "id": "el-jimador",
+          "name": "El Jimador",
+          "tagline": "Mexican, Sussex",
+          "description": "Mexican cooking from a chef-driven kitchen, known for its signature tacos and handcrafted margaritas. Dine in, carry out or book a party.",
+          "favorite": "Signature tacos and a margarita",
+          "link": "https://eljimadorsussex.com/",
           "image": "",
-          "planet": { "style": "continents", "colors": ["#d9541e", "#f4a63a", "#7fa23c", "#ffe9c7"], "size": 1.05, "rings": true }
+          "planet": {
+            "style": "continents",
+            "colors": ["#4f8f3a", "#f3c65f", "#d33a2c", "#fff4dc"],
+            "size": 1
+          }
         },
         {
-          "id": "falafel-moon",
-          "name": "Falafel Moon",
-          "tagline": "Falafel, Mediterranean",
-          "description": "A walk-up window with crisp falafel, bright pickles and a line that moves fast.",
-          "favorite": "Falafel wrap, extra tahini",
-          "price": "$",
-          "link": "https://www.google.com/maps/search/falafel",
+          "id": "fengs-kitchen",
+          "name": "Feng's Kitchen",
+          "tagline": "Chinese takeout and delivery, Waukesha",
+          "description": "A big Chinese menu of lo mein, fried rice, seafood, combo platters and lunch specials. Dine in, carry out or get it delivered.",
+          "favorite": "Lo mein or a combo platter",
+          "link": "https://www.fengskitchenchinese.com/fengskitchen/",
           "image": "",
-          "planet": { "type": "moon", "style": "craters", "colors": ["#b98545", "#7c5226", "#d8ad6b", "#8a9a4a"] }
+          "planet": {
+            "style": "swirl",
+            "colors": ["#f2c46b", "#b8451f", "#fff0c4", "#8c1f1a"],
+            "size": 0.95
+          }
         }
       ]
     },
     {
-      "id": "fast-food",
-      "name": "Fast food",
+      "id": "quick-bites",
+      "name": "Quick Bites",
       "description": "Dinner at light speed",
       "color": "#ffc629",
       "restaurants": [
         {
-          "id": "mcdonalds",
-          "name": "McDonald's",
-          "tagline": "Burgers and fries",
-          "description": "The late-night classic. Fries first, straight out of the bag, before anyone makes it home.",
-          "favorite": "Big Mac and large fries",
-          "price": "$",
-          "link": "https://www.mcdonalds.com",
+          "id": "culvers",
+          "name": "Culver's",
+          "tagline": "ButterBurgers and frozen custard",
+          "description": "The Wisconsin favorite for ButterBurgers, cheese curds and fresh frozen custard, with a new Flavor of the Day every day.",
+          "favorite": "ButterBurger, cheese curds and custard",
+          "link": "https://www.culvers.com/",
           "image": "",
-          "planet": { "style": "burger", "colors": ["#e0983f", "#6b3417", "#74b03a", "#ffc629"], "size": 1.2 }
+          "planet": {
+            "style": "burger",
+            "colors": ["#eab354", "#6b3417", "#74b03a", "#ffc629"],
+            "size": 1.2
+          }
         },
         {
-          "id": "taco-bell",
-          "name": "Taco Bell",
-          "tagline": "Tacos and burritos",
-          "description": "For when the group chat says \"tacos?\" at 11pm. Sauce packets are a food group.",
-          "favorite": "Crunchwrap Supreme",
-          "price": "$",
-          "link": "https://www.tacobell.com",
+          "id": "daves-hot-chicken",
+          "name": "Dave's Hot Chicken",
+          "tagline": "Hot chicken, New Berlin",
+          "description": "Crispy, hand-breaded chicken tenders, sliders and bites with seven spice levels, from Not Hot all the way up to Reaper.",
+          "favorite": "Tenders or sliders, at the heat you can handle",
+          "link": "https://restaurants.daveshotchicken.com/wi/new-berlin/3721-s-moorland-rd-1334",
           "image": "",
-          "planet": { "style": "continents", "colors": ["#7b3fa0", "#f2b441", "#79b84a", "#f7d9ff"], "size": 1 }
-        },
-        {
-          "id": "wendys",
-          "name": "Wendy's",
-          "tagline": "Burgers and Frostys",
-          "description": "Square burgers, and a Frosty that doubles as a fry dip. We don't make the rules.",
-          "favorite": "Fries dipped in a Frosty",
-          "price": "$",
-          "link": "https://www.wendys.com",
-          "image": "",
-          "planet": { "type": "moon", "style": "marble", "colors": ["#c8a58a", "#8d6248", "#f1ded0", "#d7313c"] }
+          "planet": {
+            "style": "crispy",
+            "colors": ["#e8762c", "#a52a12", "#ffc071", "#5e1408"],
+            "size": 1.05
+          }
         }
       ]
     },
     {
-      "id": "pizza",
-      "name": "Pizza joints",
-      "description": "Round worlds, extra cheese",
+      "id": "american",
+      "name": "American",
+      "description": "Big plates, bigger gravity",
       "color": "#ff4d3d",
       "restaurants": [
         {
-          "id": "pizza-hut",
-          "name": "Pizza Hut",
-          "tagline": "Pan pizza",
-          "description": "Thick, buttery pan crust and a whole lot of nostalgia. Best shared, rarely actually shared.",
-          "favorite": "Pepperoni pan pizza",
-          "price": "$$",
-          "link": "https://www.pizzahut.com",
+          "id": "bjs",
+          "name": "BJ's Restaurant",
+          "tagline": "Restaurant and brewhouse",
+          "description": "A brewhouse with a menu for every mood: deep dish pizza, crispy chicken sandwiches, craft beer and happy hour.",
+          "favorite": "Deep dish pizza, then a Pizookie",
+          "link": "https://www.bjsrestaurants.com/",
           "image": "",
-          "planet": { "style": "pizza", "colors": ["#f7c65a", "#c8371f", "#b5291c", "#d98a3a"], "size": 1.2 }
+          "planet": {
+            "style": "pizza",
+            "colors": ["#f7c65a", "#c8371f", "#b5291c", "#d98a3a"],
+            "size": 1.1
+          }
         },
         {
-          "id": "dominos",
-          "name": "Domino's",
-          "tagline": "Delivery pizza",
-          "description": "The reliable one. Watch the tracker like it's a rocket launch.",
-          "favorite": "Thin crust with mushrooms",
-          "price": "$",
-          "link": "https://www.dominos.com",
+          "id": "point-burger-bar",
+          "name": "Point Burger Bar",
+          "tagline": "Build-your-own burgers, Waukesha",
+          "description": "Create your own burger exactly how you like it, then add an alcoholic shake. There is a game room and a burger of the month too.",
+          "favorite": "A burger you built yourself",
+          "link": "https://www.pointburgerbarpewaukee.com/",
           "image": "",
-          "planet": { "style": "pizza", "colors": ["#f3d9a0", "#d94a2b", "#6b4a35", "#4e7f3a"], "size": 0.95 }
-        },
-        {
-          "id": "corner-slice",
-          "name": "Corner Slice",
-          "tagline": "New York style slices",
-          "description": "Paper plates, folding slices and a slightly wobbly table. Perfect.",
-          "favorite": "Plain cheese slice, folded",
-          "price": "$",
-          "link": "https://www.google.com/maps/search/pizza+by+the+slice",
-          "image": "",
-          "planet": { "type": "moon", "style": "craters", "colors": ["#f5cf74", "#d9682c", "#fff0b8", "#5d8f3b"] }
+          "planet": {
+            "style": "burger",
+            "colors": ["#b0692c", "#4a2210", "#8cc04a", "#ff9d2e"],
+            "size": 1.2,
+            "rings": true
+          }
         }
       ]
     },
     {
-      "id": "bougie",
-      "name": "Bougie",
-      "description": "Worth wearing real shoes for",
-      "color": "#e8a7c8",
+      "id": "snacky-snack",
+      "name": "Snacky Snack",
+      "description": "A little something between orbits",
+      "color": "#ff8fc0",
       "restaurants": [
         {
-          "id": "gilded-ribeye",
-          "name": "The Gilded Ribeye",
-          "tagline": "Steakhouse",
-          "description": "Dim lights, heavy cutlery and a steak that needs its own plate. Save it for birthdays and big news.",
-          "favorite": "Medium-rare ribeye with truffle fries",
-          "price": "$$$$",
-          "link": "https://www.google.com/maps/search/steakhouse",
+          "id": "tropical-smoothie-cafe",
+          "name": "Tropical Smoothie Cafe",
+          "tagline": "Smoothies and bowls",
+          "description": "Made-to-order smoothies, smoothie bowls and more for when you want something cold and fruity.",
+          "favorite": "A smoothie or a smoothie bowl",
+          "link": "https://www.tropicalsmoothiecafe.com/",
           "image": "",
-          "planet": { "style": "marble", "colors": ["#a3242f", "#5c1019", "#ffd9cf", "#e6b7a8"], "size": 1.2, "rings": true }
+          "planet": {
+            "style": "swirl",
+            "colors": ["#ffb03b", "#ff5f7e", "#fff1c9", "#23b5a4"],
+            "size": 1.1
+          }
         },
         {
-          "id": "olive-garden",
-          "name": "Olive Garden",
-          "tagline": "Italian",
-          "description": "Unlimited breadsticks are a luxury and we will not be hearing otherwise.",
-          "favorite": "Breadsticks, then chicken alfredo",
-          "price": "$$",
-          "link": "https://www.olivegarden.com",
+          "id": "sunrise-acai",
+          "name": "Sunrise Açaí Bowls",
+          "tagline": "Açaí bowls",
+          "description": "A woman-owned Wisconsin small business serving açaí with fruit and granola, including vegan and gluten-free options.",
+          "favorite": "An açaí bowl with granola",
+          "link": "https://www.sunriseacai.com/",
           "image": "",
-          "planet": { "style": "continents", "colors": ["#6f8a35", "#e9dfb4", "#b9452f", "#fbf6dd"], "size": 1.05 }
-        },
-        {
-          "id": "le-petit-comet",
-          "name": "Le Petit Comet",
-          "tagline": "French bistro",
-          "description": "Candlelight, a menu we can't pronounce, and dessert that arrives on fire.",
-          "favorite": "Steak frites and crème brûlée",
-          "price": "$$$",
-          "link": "https://www.google.com/maps/search/french+bistro",
-          "image": "",
-          "planet": { "type": "moon", "style": "swirl", "colors": ["#ead3c0", "#8a2f52", "#fff5ea", "#5a1c36"] }
+          "planet": {
+            "style": "bowl",
+            "colors": ["#6a2a86", "#f0384f", "#ffe08a", "#8ccf4d"],
+            "size": 1.1
+          }
         }
       ]
     },
     {
-      "id": "breakfast",
-      "name": "Breakfast",
+      "id": "brunch",
+      "name": "Brunch",
       "description": "Sunrise on every planet",
       "color": "#5fc9d8",
       "restaurants": [
         {
-          "id": "waffle-house",
-          "name": "Waffle House",
-          "tagline": "All-day diner",
-          "description": "Open always, judged never. The hash browns have their own vocabulary and it's worth learning.",
-          "favorite": "Pecan waffle, hash browns covered",
-          "price": "$",
-          "link": "https://www.wafflehouse.com",
+          "id": "the-coop",
+          "name": "The Coop",
+          "tagline": "Breakfast and brunch, Waukesha",
+          "description": "Fresh-made omelets with Wisconsin cheese and new takes on breakfast classics, plus espresso and lattes. Open daily, 7am to 3pm.",
+          "favorite": "An omelet with Wisconsin cheese",
+          "link": "https://thecoopwi.com/",
           "image": "",
-          "planet": { "style": "waffle", "colors": ["#eab154", "#a5601d", "#ffe08a", "#7a3e10"], "size": 1.15 }
+          "planet": {
+            "style": "egg",
+            "colors": ["#fffaf0", "#ffb31f", "#c98a4b", "#ffd873"],
+            "size": 1.1
+          }
         },
         {
-          "id": "ihop",
-          "name": "IHOP",
-          "tagline": "Pancakes",
-          "description": "A stack for the table, plus a stack for you. Try every syrup, regret nothing.",
-          "favorite": "Buttermilk stack with blueberry syrup",
-          "price": "$$",
-          "link": "https://www.ihop.com",
+          "id": "honeyberry",
+          "name": "Honeyberry",
+          "tagline": "Pancakes and cafe",
+          "description": "A neighborhood breakfast spot with fluffy stacks, golden waffles, benedicts, skillets and fresh coffee, all made to order.",
+          "favorite": "The signature Honeyberry pancakes",
+          "link": "https://honeyberrycafe.com/",
           "image": "",
-          "planet": { "style": "bands", "colors": ["#f0c987", "#b8702f", "#3f5fa8", "#fbe6bd"], "size": 1 }
+          "planet": {
+            "style": "pancakes",
+            "colors": ["#f5d59a", "#c67a30", "#fff0a8", "#7b2f63"],
+            "size": 1.1
+          }
         },
         {
-          "id": "krispy-kreme",
-          "name": "Krispy Kreme",
-          "tagline": "Doughnuts",
-          "description": "If the light is on, we are stopping. That is the whole policy.",
-          "favorite": "Original Glazed, still warm",
-          "price": "$",
-          "link": "https://www.krispykreme.com",
+          "id": "first-watch",
+          "name": "First Watch",
+          "tagline": "Breakfast, brunch and lunch",
+          "description": "A daytime cafe serving elevated breakfast classics and a seasonal menu, made to order with fresh ingredients.",
+          "favorite": "Something from the seasonal menu",
+          "link": "https://firstwatch.com/",
           "image": "",
-          "planet": { "style": "glaze", "colors": ["#d99a4e", "#ff8fb4", "#ffffff", "#4cc3d9"], "size": 0.95, "rings": true }
+          "planet": {
+            "style": "waffle",
+            "colors": ["#eab154", "#a5601d", "#ffe08a", "#a8213a"],
+            "size": 1
+          }
         }
       ]
     }

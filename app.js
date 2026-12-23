@@ -294,6 +294,7 @@ function showUI(opt = {}) {
   $('hint').hidden = level > 0;
   const list = level === 2 ? sys.planets : systems, me = level === 2 ? planet : sys;
   $('siblings').hidden = !level || list.length < 2;
+  $('prev').hidden = list.length === 2;  // with two, both ways lead to the same place
   if (level) {
     $('prev').lastElementChild.textContent = list[(me.i - 1 + list.length) % list.length].name;
     $('next').firstElementChild.textContent = list[(me.i + 1) % list.length].name;

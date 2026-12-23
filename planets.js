@@ -1,5 +1,5 @@
 // Draws the suns and planets with WebGL. Each planet "style" is a food-inspired surface.
-const STYLES = { bands: 0, craters: 1, swirl: 2, marble: 3, continents: 4, waffle: 5, glaze: 6, pizza: 7, burger: 8 };
+const STYLES = { bands: 0, craters: 1, swirl: 2, marble: 3, continents: 4, waffle: 5, glaze: 6, pizza: 7, burger: 8, egg: 9, crispy: 10, pancakes: 11, bowl: 12 };
 
 const VERT = `#version 300 es
 in vec2 a;
@@ -121,6 +121,47 @@ vec4 surface(vec3 q){
     vec2 h = cell(q * 6. + uSeed + 8.);
     c = mix(c, c4 * .85, (1. - smoothstep(.13, .17, h.x)) * step(.6, h.y) * (1. - pep));
     return vec4(c, m * .04 + (1. - smoothstep(.6, 1.05, d)) * .04);
+  }
+  if(uStyle == 9){                                    // fried eggs on toast
+    vec2 v = cell(q * 1.55 + uSeed);
+    float d = v.x + (n - .5) * .22, white = 1. - smoothstep(.56, .6, d), yolk = 1. - smoothstep(.2, .215, v.x);
+    vec3 c = mix(c3 * .75, c3 * 1.15, fbm(s * 9.));
+    c = mix(c, mix(c1, c4 * .8, smoothstep(.47, .6, d) * .7), white);
+    c = mix(c, mix(c2, c4, smoothstep(.2, .0, v.x) * .5), yolk);
+    return vec4(c, white * .03 + sqrt(max(0., 1. - v.x * v.x / .046)) * .09 * yolk + (1. - white) * fbm(s * 9.) * .04);
+  }
+  if(uStyle == 10){                                   // craggy fried chicken
+    float w = fbm(s * 3.), a = 1. - abs(noise(s * 5. + w * 3.) * 2. - 1.), b = 1. - abs(noise(s * 11. + w * 4.) * 2. - 1.);
+    float h = a * .6 + b * .4;
+    vec3 c = mix(c2, c1, smoothstep(.3, .65, h)); c = mix(c, c3, smoothstep(.72, .95, h) * .8);
+    c = mix(c, c4, smoothstep(.6, .7, fbm(s * 7. + 5.)) * .7);
+    return vec4(c, h * .085);
+  }
+  if(uStyle == 11){                                   // pancake stack with syrup and butter
+    float lo = atan(q.x, q.z), y = q.y + .02 * sin(lo * 3. + 1.), k = y * 4.6, f = fract(k);
+    float seam = smoothstep(.0, .16, f) * (1. - smoothstep(.84, 1., f)), top = smoothstep(.6, .63, q.y);
+    vec3 c = mix(c2 * .55, mix(c1, c2, smoothstep(.3, .0, min(f, 1. - f)) * .8), seam);
+    c = mix(c, mix(c2, c1, smoothstep(.55, .75, n) * .5), top);
+    float edge = .42 + .34 * sin(lo * 4. + uSeed) * sin(lo * 3. + 1.) - .12 * sin(lo * 9.);
+    float syr = smoothstep(edge, edge + .025, q.y);
+    c = mix(c, c4 * (.85 + .3 * n), syr * .93);
+    vec2 bp = abs(q.xz - vec2(.05, .02)); float butter = (1. - smoothstep(.19, .2, max(bp.x, bp.y))) * step(0., q.y);
+    c = mix(c, c3, butter);
+    return vec4(c, mix(seam * .05, .06, top) + syr * .02 + butter * .05);
+  }
+  if(uStyle == 12){                                   // acai bowl: fruit slices and granola
+    vec3 c = c1 * (.55 + .9 * n);
+    vec2 g = cell(q * 8. + uSeed + 3.);
+    float gr = (1. - smoothstep(.26, .32, g.x)) * smoothstep(.45, .5, fbm(s * 2.2));
+    c = mix(c, mix(vec3(.62, .38, .16), vec3(.9, .68, .36), g.y), gr);
+    vec2 v = cell(q * 2.5 + uSeed); float d = v.x / .36, fr = 1. - smoothstep(.95, 1., d);
+    vec3 fc = v.y < .36 ? mix(vec3(1., .86, .82), c2, smoothstep(.1, .6, d))
+            : v.y < .68 ? mix(c3 * .82, mix(c3, vec3(1.), .35), smoothstep(.12, .4, d))
+            : mix(vec3(.97, 1., .82), c4, smoothstep(.2, .42, d));
+    if(v.y >= .68) fc = mix(fc, vec3(.08, .1, .05), (1. - smoothstep(.12, .16, cell(q * 15.).x)) * smoothstep(.25, .35, d) * (1. - smoothstep(.6, .7, d)));
+    fc *= mix(1., .78, smoothstep(.86, .97, d));
+    c = mix(c * mix(.6, 1., smoothstep(1., 1.25, d)), fc, fr);
+    return vec4(c, n * .03 + gr * .03 + fr * .05);
   }
   float lon = atan(q.x, q.z), wob = .035 * sin(lon * 7.) + .025 * sin(lon * 13. + 1.) + (n - .5) * .06;
   float y = q.y;

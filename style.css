@@ -44,6 +44,7 @@ h1 { font: 400 clamp(32px, 8.4vw, 46px)/1.05 var(--display); text-shadow: 0 2px 
 }
 #siblings span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #next { justify-content: flex-end; }
+#prev[hidden] + #next { grid-column: 1 / -1; }
 button:active, #link:active { transform: scale(.97); }
 
 #sheet {
