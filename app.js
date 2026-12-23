@@ -205,6 +205,13 @@ function setLabel(el, x, y, alpha, on) {
   el.classList.toggle('hot', on);
 }
 
+// How far along a flight is, 0 to 1. During an abduction the camera nearly stops halfway.
+function progress(f, now) {
+  const el = now - f.t0; if (!f.hold) return clamp(el / f.ms, 0, 1);
+  if (el < 1100) return .42 * (1 - (1 - clamp(el / 1100, 0, 1)) ** 3);
+  if (el < f.hold) return mix(.42, .48, (el - 1100) / (f.hold - 1100));
+  const t = clamp((el - f.hold) / (f.ms - f.hold), 0, 1); return mix(.48, 1, t * t * (3 - 2 * t));
+}
 let last = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -215,7 +222,7 @@ function frame(now) {
   orbitSpeed = calm.matches ? 0 : mix(orbitSpeed, level === 2 ? 0 : 1, 1 - Math.exp(-dt * 4));
   orbitTime += dt * orbitSpeed;
   if (flight) {
-    const t = clamp((now - flight.t0) / flight.ms, 0, 1), e = flight.ease ? flight.ease(t) : flight.out ? 1 - (1 - t) ** 3 : t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+    const t = progress(flight, now), e = flight.ease ? flight.ease(t) : flight.out ? 1 - (1 - t) ** 3 : t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
     const [x, y, w] = flight.path(e);
     cam.ox = x; cam.oy = y; cam.s = W / w;
     if (t === 1) { Object.assign(cam, home0(flight.to)); flight = null; }
@@ -268,10 +275,12 @@ function frame(now) {
   const view = { cx, cy, S, W, H };
   toScreen = [X, Y, S, time];
   rocket.update(now, dt, () => berth(level, sys, planet, time, X, Y, S), view, calm.matches);
-  rocket.drawFx(view, dt, Math.min(dpr, 2));
-  const k = rocket.ship, glow = sys ? sys.color : [.7, .8, 1];
-  if (!hd) rocket.drawPlain(Math.min(dpr, 2));
-  else renderer.special('ship', { x: k.x * bodyScale, y: k.y * bodyScale, r: k.size * bodyScale }, 2.3, { uTime: time, uHead: k.head, uPitch: k.pitch, uRoll: k.roll, uThrust: k.thrust * (.9 + .1 * Math.sin(time * 47)), uAlpha: k.alpha, uLight: [-.5, .55, .7], uGlow: glow });
+  rocket.drawFx(view, dt, Math.min(dpr, 2), now); stage.classList.toggle('scene', rocket.scene);
+  if (!hd) return rocket.drawPlain(Math.min(dpr, 2));
+  const glow = sys ? sys.color : [.7, .8, 1];
+  for (const [kind, k, ext] of [['ship', rocket.ship, 2.3], ['ufo', rocket.ufo, 1.5]]) if (k.alpha > 0) {
+    renderer.special(kind, { x: k.x * bodyScale, y: k.y * bodyScale, r: k.size * bodyScale }, ext, { uTime: time, uHead: k.head, uPitch: k.pitch, uRoll: k.roll, uThrust: k.thrust * (.9 + .1 * Math.sin(time * 47)), uAlpha: k.alpha, uLight: [-.5, .55, .7], uGlow: glow });
+  }
 }
 let toScreen = null;
 const home0 = to => ({ ox: to[0], oy: to[1], s: W / to[2] });
@@ -313,7 +322,12 @@ function go(lv, s, p, opt = {}) {
   else {
     const far = Math.abs(lv - was[0]) > 1 || (lv === 2 && was[0] === 2 && !opt.hop);   // across the whole galaxy
     flyCam(home(), opt.out, opt.ms || (moved && !opt.hop ? (far ? 3000 : opt.out ? 1250 : 1750) : 0), opt.hop);
-    if (moved) rocket.start(toScreen && (() => berth(...was, toScreen[3], ...toScreen.slice(0, 3))), flight.ms + (lv === 2 ? 1000 : 450), kind);
+    if (moved) {
+      const extra = lv === 2 ? 1000 : 450, caught = !calm.matches && toScreen && rocket.caught();
+      flight.late = flight.ms * .1;
+      if (caught) { const rest = Math.max(1200, flight.ms * .65); Object.assign(flight, { hold: rocket.HOLD, ms: rocket.HOLD + rest, late: rest * .1 }); }
+      rocket.start(toScreen && (() => berth(...was, toScreen[3], ...toScreen.slice(0, 3))), flight.ms + extra, kind, caught && flight.ms - flight.hold + extra);
+    }
   }
   if (opt.jump) rocket.skip();
   if (moved || opt.jump) showUI(opt);
@@ -418,7 +432,7 @@ function showUI(opt = {}) {
   const arrive = () => { fillSheet(planet); sheet.classList.add('on'); sheet.inert = false; if (!opt.keepFocus) $('name').focus({ preventScroll: true }); };
   const glide = !opt.jump && !calm.matches;
   if (level !== 2 || glide) { sheet.classList.remove('on'); sheet.inert = true; }
-  if (level === 2) { if (glide) sheetTimer = setTimeout(arrive, flight.ms * .9); else arrive(); }
+  if (level === 2) { if (glide) sheetTimer = setTimeout(arrive, flight.ms - flight.late); else arrive(); }
   const key = level === 2 ? planet.key : level ? sys.key : '';
   if (location.hash.slice(1) !== key) location.hash = key;  // so the phone's Back button zooms out
 }
@@ -438,6 +452,8 @@ function nearest(px, py) { // closest thing one level in, with its distance in b
     const [x, y] = level ? screenPos(...bodyPos(b)) : screenPos(b.x, b.y);
     const r = level ? Math.max(planetR(b) * cam.s + 10, 32) : Math.max(Rg * cam.s * 1.12, 40);
     const d = level ? Math.min(Math.hypot(px - x, py - y) / r, Math.hypot((px - x) / 56, (py - y - r - 6) / 18)) : Math.hypot((px - x) / ax, (py - y) / ay) / r;
+    const n = b.el._show && b.el.getBoundingClientRect();   // the name counts too
+    if (n && px > n.left - 8 && px < n.right + 8 && py > n.top - 6 && py < n.bottom + 8) return { best: b, hit: b };
     if (d < dist) { dist = d; best = b; }
   }
   return { best, hit: dist <= 1 ? best : null };
@@ -517,6 +533,7 @@ for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, 
 
 $('back').onclick = () => up();
 $('spin').onclick = surprise;
+$('sound').setAttribute('aria-pressed', rocket.soundOn);
 $('sound').onclick = e => { const on = rocket.sound(); e.currentTarget.setAttribute('aria-pressed', on); };
 $('prev').onclick = () => sibling(-1, { keepFocus: true });
 $('next').onclick = () => sibling(1, { keepFocus: true });

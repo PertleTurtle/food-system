@@ -31,5 +31,6 @@ Restaurant:
 Raise the `?v=` numbers in `index.html`, so browsers load the new files instead of saved copies. `restaurants.json` does not need this.
 
 ## The rocket and extras
-`rocket.js` flies the rocket, its smoke and its sound (off until the speaker button is tapped). The rocket and black hole are drawn in `planets.js`.
+`rocket.js` flies the rocket, its smoke and its sound (on by default after the first tap; the speaker button mutes it and the choice is remembered). The rocket and black hole are drawn in `planets.js`.
 "Surprise me", or tapping the black hole, picks a random restaurant. Visitors whose device asks for reduced motion get jumps instead of flights.
+Each flight has a 50% chance of an alien abduction, with music. After that the alien ship does the flying until the page is reloaded. Change `ABDUCTION_CHANCE` at the top of `rocket.js`: 0 is never, 1 is always.

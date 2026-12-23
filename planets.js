@@ -408,6 +408,69 @@ void main(){
   outColor = vec4(min(col * cover + fire, vec3(1.)), max(cover, fa)) * uAlpha;
 }`;
 
+// ---------- the alien ship: silver saucer, glass dome, pilot. +y is up, the rim is at radius 1 ----------
+const SAUCER = `#version 300 es
+precision highp float;
+in vec2 p;
+out vec4 outColor;
+uniform float uRad, uTime, uHead, uPitch, uRoll, uThrust, uAlpha;
+uniform vec3 uLight, uGlow;
+${ROT}
+vec2 model(vec3 q){
+  float r = length(q.xz);
+  vec2 res = vec2(max(length(vec2(r, q.y + 2.163)), length(vec2(r, q.y - 2.163))) - 2.36, 1.);
+  float d = length(vec2(r - .94, q.y)) - .05; if(d < res.x) res = vec2(d, 2.);
+  d = length(vec2(r - .43, q.y - .17)) - .045; if(d < res.x) res = vec2(d, 2.);
+  d = length(q - vec3(0., .17, 0.)) - .41; if(d < res.x) res = vec2(d, 3.);
+  d = length(vec2(max(r - .26, 0.), q.y + .2)) - .05; if(d < res.x) res = vec2(d, 4.);
+  return res;
+}
+float blob(vec3 o, vec3 d, vec3 c, vec3 r){ o = (o - c) / r; d /= r; float a = dot(d, d), b = dot(o, d), h = b * b - a * (dot(o, o) - 1.); return h < 0. ? -1. : (-b - sqrt(h)) / a; }
+void main(){
+  mat3 M = transpose(rz(uHead) * rx(uPitch));
+  vec3 ro = M * vec3(p, 2.4), rd = M * vec3(0., 0., -1.), L = M * normalize(uLight);
+  float t = .6, best = 9., bt = 0.;
+  for(int i = 0; i < 56; i++){
+    float d = model(ro + rd * t).x;
+    if(d < best){ best = d; bt = t; }
+    if(d < .0015 || t > 4.2) break;
+    t += d;
+  }
+  float cover = clamp(1.2 - best * uRad, 0., 1.); vec3 col = vec3(0.), lime = vec3(.45, 1., .35);
+  if(cover > 0.){
+    vec3 q = ro + rd * bt, n = vec3(0.), V = -rd; float m = model(q).y, r = length(q.xz);
+    for(int i = 0; i < 4; i++){ vec3 e = i == 0 ? vec3(1., -1., -1.) : i == 1 ? vec3(-1., -1., 1.) : i == 2 ? vec3(-1., 1., -1.) : vec3(1.); n += e * model(q + e * .004).x; }
+    n = normalize(n);
+    float dif = max(0., dot(n, L)), fres = pow(1. - max(0., dot(n, V)), 3.), spec = pow(max(0., dot(reflect(-L, n), V)), 50.);
+    if(m > 3.5) col = mix(vec3(.25, .8, .3), vec3(.9, 1., .8), smoothstep(.3, .0, r)) * (.5 + 1.5 * uThrust);
+    else if(m > 2.5){ // look through the glass at the pilot
+      col = mix(vec3(.01, .05, .06), vec3(.05, .22, .2), smoothstep(.1, .6, q.y));
+      vec3 hc = vec3(0., .33 + .012 * sin(uTime * 2.3), 0.), hr = vec3(.19, .17, .16), sk = vec3(.42, .85, .25), g; float k = blob(q, rd, vec3(0., .06, 0.), vec3(.2, .16, .13));
+      if(k > 0.){ g = normalize((q + rd * k - vec3(0., .06, 0.)) / vec3(.2, .16, .13)); col = sk * sk * (.12 + .7 * max(0., dot(g, L))); }
+      k = blob(q, rd, hc, hr);
+      if(k > 0.){
+        g = (q + rd * k - hc) / hr; col = sk * sk * (.2 + 1.1 * max(0., dot(g, L)) + .3 * pow(1. - max(0., dot(g, V)), 2.));
+        vec2 e = vec2(abs(g.x) - .42, g.y + .08); e = vec2(e.x * .86 + e.y * -.5, e.x * .5 + e.y * .86);
+        if(g.z > 0.){ float eye = length(e / vec2(.2, .34)); col = mix(col, vec3(.004, .008, .012), smoothstep(1.06, .92, eye)); col += smoothstep(.09, .05, length(vec2(abs(g.x) - .38, g.y - .06))) * .9; }
+      }
+      col = mix(col, vec3(.5, .8, .85), .1 + .55 * fres) + spec * 1.6;
+    } else {
+      float a = atan(q.z, q.x) + uRoll, y = reflect(rd, n).y;
+      vec3 base = vec3(.6, .66, .74);
+      if(m < 1.5) base *= 1. - .3 * smoothstep(.02, .0, abs(fract(a * 12. / 6.2832) - .5) * .52 * r) - .25 * smoothstep(.012, .004, abs(r - .6));
+      col = base * base * (1.5 * dif + .16) + mix(vec3(.02, .03, .05), vec3(.32, .36, .5) + uGlow * .25, smoothstep(-.3, .9, y)) * .45;
+      col += spec * .9 + fres * (uGlow + .4) * .35;
+      if(q.y < 0.) col += lime * .35 * uThrust * smoothstep(1., .2, r);
+      float cell = a * 14. / 6.2832, id = floor(cell), d = length(vec2((fract(cell) - .5) * .4488 * r, r - .76));
+      vec3 lamp = mod(id, 2.) < .5 ? lime : vec3(1., .3, .85); float lit = .3 + .9 * pow(.5 + .5 * sin(uTime * 5. - id * .898), 2.);
+      if(m < 1.5) col = mix(col, lamp * lit * 2.2, smoothstep(.06, .045, d)) + lamp * lit * exp(-d * d * 150.) * .55;
+    }
+    col = sqrt(clamp(col / (1. + col * .22), 0., 1.));
+  }
+  vec3 halo = lime * exp(-max(best, 0.) * 8.) * (.15 + .45 * uThrust) * smoothstep(1.5, 1.2, length(p)) * (1. - cover);
+  outColor = vec4(min(col * cover + halo, vec3(1.)), max(cover, halo.g)) * uAlpha;
+}`;
+
 // ---------- black hole: light bent around a dark disc, with a hot ring of gas ----------
 const HOLE = `#version 300 es
 precision highp float;
@@ -457,7 +520,7 @@ function hexToRgb(hex) {
 function createPlanetRenderer(canvas) {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!gl) return null;
-  let body, bakes, dust, ship, hole, fbo, maps, jobs, sharp;
+  let body, bakes, dust, extra, fbo, maps, jobs, sharp;
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
   // Programs compile in the background; ready() says when one can be used without stalling the page.
   function program(vert, frag) {
@@ -479,7 +542,7 @@ function createPlanetRenderer(canvas) {
     return p;
   }
   function setup() {
-    body = program(QUAD, BODY); bakes = {}; dust = program(FULL, DUST); ship = program(QUAD, SHIP); hole = program(QUAD, HOLE);
+    body = program(QUAD, BODY); bakes = {}; dust = program(FULL, DUST); extra = { ship: program(QUAD, SHIP), ufo: program(QUAD, SAUCER), hole: program(QUAD, HOLE) };
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -566,7 +629,7 @@ function createPlanetRenderer(canvas) {
     },
     // Extra objects with a shader of their own. Returns false until it has compiled.
     special(kind, b, ext, set) {
-      const p = kind === 'ship' ? ship : hole; if (!p.ready()) return false;
+      const p = extra[kind]; if (!p.ready()) return false;
       const { u } = p; gl.useProgram(p.prog);
       gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform2f(u.uPos, b.x, b.y);
       gl.uniform1f(u.uRad, b.r); gl.uniform1f(u.uExt, ext); gl.uniform1f(u.uSeed, 1);

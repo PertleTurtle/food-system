@@ -23,6 +23,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   color: var(--ink); font: 400 15px/1.1 var(--display); text-align: center; text-wrap: balance;
   text-shadow: 0 1px 3px var(--space), 0 0 12px var(--space); will-change: transform;
 }
+#labels, #heading { transition: opacity .5s; }
+.scene #labels, .scene #heading { opacity: 0; }
 #labels .sys { font-size: 18px; }
 #labels .hot { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 
