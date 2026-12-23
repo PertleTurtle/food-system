@@ -77,10 +77,10 @@ function createRocket(fx) {
     bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t + fade);
     if (fade) setTimeout(() => bus.disconnect(), fade * 1000 + 50); else bus.disconnect();
   }
-  // Four bars at 150 beats a minute, so a sixteenth note is .1 s. Build-up, then the beam hits at 3.2 s.
-  function music() {
+  // Plays a piece of music; compose() gets the instruments. Times are in seconds from now.
+  function tune(compose) {
     hush(0); if (!on || !audio) return;
-    const { c, master, hiss } = audio, T = c.currentTime + .02, hit = LEAD / 1000, end = GULP / 1000;
+    const { c, master, hiss } = audio, T = c.currentTime + .02;
     const bus = c.createGain(), squash = c.createDynamicsCompressor(); bus.gain.value = 1.03; squash.threshold.value = -16; squash.ratio.value = 5;
     bus.connect(squash).connect(master); score = { bus };
     const filter = (type, points, q = 1) => { const f = c.createBiquadFilter(); f.type = type; f.Q.value = q; line(f.frequency, points); return f; };
@@ -89,6 +89,15 @@ function createRocket(fx) {
     const play = (type, t, stop, pitch, out, detune = 0) => { const o = c.createOscillator(); o.type = type; o.detune.value = detune; line(o.frequency, pitch); o.connect(out); o.start(T + t); o.stop(T + stop); return o; };
     const rush = (t, stop, out) => { const n = c.createBufferSource(); n.buffer = hiss; n.loop = true; n.connect(out); n.start(T + t, Math.random()); n.stop(T + stop); };
 
+    const kick = (t, vol) => { const v = gain([[t, vol], [t + .32, .001]]); v.connect(bus); play('sine', t, t + .33, [[t, 125], [t + .12, 45], [t + .32, 36]], v); };
+    const snare = (t, vol) => { const v = gain([[t, vol], [t + .14, .001]]); const hp = filter('highpass', [[t, 1300]]); hp.connect(v).connect(bus); rush(t, t + .15, hp); };
+    compose({ c, T, bus, filter, gain, play, rush, kick, snare });
+    // a tap on a page that was still silent may start the clock late; then stay quiet instead of out of step
+    const mine = score, wall = performance.now(); setTimeout(() => { if (score === mine && c.currentTime - T < (performance.now() - wall) / 1000 - .5) hush(0); }, 1200);
+  }
+  // The abduction. Four bars at 150 beats a minute, so a sixteenth note is .1 s. Build-up, then the beam hits at 3.2 s.
+  function doom({ c, T, bus, filter, gain, play, rush, kick, snare }) {
+    const hit = LEAD / 1000, end = GULP / 1000;
     // low drone that opens up, with a clashing half step on top
     const drone = gain([[0, .02], [hit, .2], [end, .2], [end + .15, .0001]]); drone.connect(bus);
     const droneIn = c.createGain(), open = filter('lowpass', [[0, 130], [hit, 1500], [end, 2400]], 4); droneIn.connect(open).connect(drone);
@@ -103,8 +112,6 @@ function createRocket(fx) {
       play('sawtooth', t, t + .1, [[t, f]], v); if (i >= 32) play('sawtooth', t, t + .1, [[t, f * 2]], v, 7);
     }
     // drums: a heartbeat that turns into a charge
-    const kick = (t, vol) => { const v = gain([[t, vol], [t + .32, .001]]); v.connect(bus); play('sine', t, t + .33, [[t, 125], [t + .12, 45], [t + .32, 36]], v); };
-    const snare = (t, vol) => { const v = gain([[t, vol], [t + .14, .001]]); const hp = filter('highpass', [[t, 1300]]); hp.connect(v).connect(bus); rush(t, t + .15, hp); };
     for (const [i, v] of [[0, .6], [2, .35], [8, .65], [10, .4], [16, .7], [18, .45], [20, .7], [22, .5], [24, .7], [26, .6], [28, .75], [29, .6], [30, .8], [31, .8]]) kick(i * .1, v);
     for (let i = 32; i < 56; i++) { if ([0, 3, 6, 8, 11, 14].includes(i % 16)) kick(i * .1, .85); if (i % 8 === 4) snare(i * .1, .4); }
     for (let i = 24; i < 31; i++) snare(i * .1, .04 + (i - 24) * .04);
@@ -126,8 +133,6 @@ function createRocket(fx) {
     const boom = gain([[end, 1.2], [end + 1.5, .001]]); boom.connect(bus); play('sine', end, end + 1.5, [[end, 95], [end + .5, 30]], boom);
     const crash = gain([[end, .4], [end + 1.3, .001]]), air = filter('highpass', [[end, 2500]]); air.connect(crash).connect(bus); rush(end, end + 1.3, air);
     const ring = gain([[end, .09], [end + 1.8, .001]]); ring.connect(bus); for (const f of [587.3, 622.3, 830.6, 1174.7]) play('triangle', end, end + 1.8, [[end, f]], ring);
-    // a tap on a page that was still silent may start the clock late; then stay quiet instead of out of step
-    const mine = score, wall = performance.now(); setTimeout(() => { if (score === mine && c.currentTime - T < (performance.now() - wall) / 1000 - .5) hush(0); }, 1200);
   }
   function tone(freq, vol, len, type = 'sine', slide = 1, wait = 0) {
     if (!on || !audio) return;
@@ -136,6 +141,17 @@ function createRocket(fx) {
     v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.0001, t + len);
     o.connect(v).connect(master); o.start(t); o.stop(t + len);
   }
+
+  function moo() {
+    if (!on || !audio) return;
+    const { c, master } = audio, t = c.currentTime, o = c.createOscillator(), v = c.createGain(); o.type = 'sawtooth';
+    [[0, 118], [.18, 165], [.6, 158], [1.15, 104]].forEach(([d, f], i) => i ? o.frequency.linearRampToValueAtTime(f, t + d) : o.frequency.setValueAtTime(f, t));
+    v.gain.setValueAtTime(.0001, t); v.gain.linearRampToValueAtTime(.9, t + .16); v.gain.setValueAtTime(.9, t + .75); v.gain.linearRampToValueAtTime(.0001, t + 1.2);
+    for (const [a, b, q] of [[260, 560, 5], [700, 980, 8]]) { const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(a, t); f.frequency.linearRampToValueAtTime(b, t + .35); f.frequency.linearRampToValueAtTime(a, t + 1.1); o.connect(f).connect(v); }
+    v.connect(master); o.start(t); o.stop(t + 1.25);
+  }
+
+  const fun = createFun({ g, puff, tone, tune, hush, moo, mix, clamp, ease, bump: v => { shake = Math.max(shake, v); } });
 
   function touchdown(view, B) {
     shake = 1;
@@ -155,10 +171,22 @@ function createRocket(fx) {
     return { ...B, x: B.x + B.nx * bob, y: B.y + B.ny * bob, size, head: B.land ? B.head : Math.sin(now / 700) * .12, pitch: .36 };
   }
   function endScene() { // the rocket is aboard; the aliens carry on with the trip
-    const s = scene; scene = null; taken = true; ufo.alpha = 1; beam = null;
+    const s = scene; scene = null;
+    if (s.show) { trip = { from: frozen(taken ? ufo : ship), kind: s.kind, t0: s.t0 + s.hold, ms: s.exit, raw: true }; return; }
+    taken = true; ufo.alpha = 1; beam = null;
     trip = { from: frozen(ufo), kind: s.kind, t0: s.t0 + HOLD, ms: s.exit, raw: true };
   }
   const frozen = k => { const f = { ...k, nx: 0, ny: -1, land: false }; return () => f; };
+
+  // Any other encounter: fun.js says where the ship should be, this flies it there.
+  function encounter(now, dt, view) {
+    const { W, H } = view, el = now - scene.t0, me = taken ? ufo : ship, A = scene.raw ? scene.from() : dock(scene.from(), now), k = 1 - Math.exp(-dt * 9);
+    const to = fun.shows[scene.show].run(scene, el, view, me, dt), big = taken ? clamp(Math.min(W, H) * .19, 58, 125) : clamp(Math.min(W, H) * .15, 46, 100), leave = ease(A.land ? .08 : 0, 1, el / 1000);
+    const lift = A.land ? ease(0, .5, el / 1000) * A.size * 1.4 : 0, x = mix(A.x + A.nx * lift, to.x, leave), y = mix(A.y + A.ny * lift, to.y, leave), vx = (x - me.x) / Math.max(dt, .004);
+    const want = to.head ?? (to.aim && !taken ? clamp(Math.atan2(me.x - to.aim.x, me.y - to.aim.y), -.9, .9) : -clamp(vx / (taken ? 1000 : 600), -.5, .5));
+    me.head = turn(turn(A.head, me.head, leave), want, el < 60 ? 0 : k); me.x = x; me.y = y; me.alpha = 1; me.thrust = 1;
+    me.size = Math.exp(mix(Math.log(A.size), Math.log(big * (to.size ?? 1)), leave)); me.pitch = mix(me.pitch, to.pitch, k); me.roll = taken ? me.roll + dt * 4 : A.roll + el / 900 + (to.spin || 0);
+  }
 
   function abduct(now, dt, view) {
     const { W, H } = view, el = now - scene.t0, A = scene.from(), big = clamp(Math.min(W, H) * .15, 46, 100), wide = clamp(Math.min(W, H) * .29, 88, 190);
@@ -221,32 +249,39 @@ function createRocket(fx) {
       if (!taken) for (let i = 0; i < 6; i++) { const k = 1 - ((now / 900 + i / 6) % 1), rx = mix(w0, w1, k); g.globalAlpha = beam.a * Math.sin(Math.PI * k) * .6; g.strokeStyle = '#c9ffb8'; g.lineWidth = 2; g.beginPath(); g.ellipse(0, mix(y0, L, k), rx, rx * .22, 0, 0, TAU); g.stroke(); }
       g.restore();
     }
+    fun.paint(view, now, dt, scene);
     if (flash > .02) { g.fillStyle = `rgba(205,255,190,${flash * .55})`; g.fillRect(0, 0, W, H); }
   }
 
   return {
-    ship, ufo, sound, tone, HOLD,
+    ship, ufo, sound, tone, fun,
     get soundOn() { return on; },
     get scene() { return !!scene; },
     get taken() { return taken; },
-    caught: () => !taken && !(scene && performance.now() - scene.t0 > LEAD) && Math.random() < ABDUCTION_CHANCE,
-    // exit: set when aliens strike on this trip; the ms their ship then needs to reach the destination.
-    // from: function giving the live pose of the place being left. kind: 'in', 'out' or 'hop'.
-    start(from, ms, kind, exit) {
-      const now = performance.now();
-      if (scene) { if (now - scene.t0 > LEAD) endScene(); else trip = scene; scene = null; hush(); }   // going elsewhere: before the beam the rocket gets away
-      const raw = !!trip || !from; from = raw ? frozen(taken ? ufo : ship) : from; trip = null; beam = null;
-      if (exit) { scene = { from, kind, t0: now, exit, spin: 0, dread: 0 }; music(); } else { trip = { from, kind, t0: now, ms, raw }; if (!taken) ufo.alpha = 0; }
+    // Rolls the dice for a new trip: null, or what happens and for how long. extras: false without WebGL.
+    fate(extras) {
+      const lost = taken || (scene && !scene.show && performance.now() - scene.t0 > LEAD);
+      if (!lost && Math.random() < ABDUCTION_CHANCE) return { hold: HOLD };
+      if (!extras || Math.random() >= ENCOUNTER_CHANCE) return null;
+      const show = fun.pick(lost); return show ? { show, hold: fun.shows[show].hold } : null;
     },
-    skip() { if (scene) { taken = performance.now() - scene.t0 > LEAD; hush(); } scene = trip = beam = null; puffs = []; shake = flash = 0; if (!taken) ufo.alpha = 0; },
+    // fate: what fate() rolled for this trip; exit: the ms then left to reach the destination.
+    // from: function giving the live pose of the place being left. kind: 'in', 'out' or 'hop'.
+    start(from, ms, kind, fate, exit) {
+      const now = performance.now();
+      if (scene) { if (!scene.show && now - scene.t0 > LEAD) endScene(); else trip = scene; scene = null; hush(); }   // going elsewhere: before the beam the rocket gets away
+      const raw = !!trip || !from; from = raw ? frozen(taken ? ufo : ship) : from; trip = null; beam = null;
+      if (fate) { scene = { ...fate, from, raw, kind, t0: now, exit, spin: 0, dread: 0, ufo: taken }; fun.stopParty(); fate.show ? fun.shows[fate.show].begin(scene) : tune(doom); if (!taken) ufo.alpha = 0; } else { trip = { from, kind, t0: now, ms, raw }; if (!taken) ufo.alpha = 0; }
+    },
+    skip() { if (scene) { taken ||= !scene.show && performance.now() - scene.t0 > LEAD; hush(); } scene = trip = beam = null; puffs = []; shake = flash = 0; if (!taken) ufo.alpha = 0; },
     shake: time => shake > .02 ? [Math.sin(time * 71) * shake * 3.5, Math.cos(time * 59) * shake * 3.5] : [0, 0],
     // to(): live pose of the destination. view: { cx, cy, S, W, H }
     update(now, dt, to, view, still) {
       if (still && scene) this.skip();
-      if (scene && now - scene.t0 >= HOLD) endScene();
+      if (scene && now - scene.t0 >= scene.hold) endScene();
       const B = dock(to(), now), { W, H } = view; shake *= Math.exp(-dt * 5);
       if (trip && still) trip = null;
-      if (scene) abduct(now, dt, view);
+      if (scene) scene.show ? encounter(now, dt, view) : abduct(now, dt, view);
       else if (taken) saucer(now, dt, B, view, still);
       else if (!trip) {
         Object.assign(ship, { x: B.x, y: B.y, size: B.size, head: B.head, pitch: B.pitch, roll: B.roll, thrust: mix(ship.thrust, B.land || still ? 0 : .34, 1 - Math.exp(-dt * 6)) });
@@ -273,6 +308,8 @@ function createRocket(fx) {
         }
         if (t === 1) { trip = null; if (B.land) { Object.assign(ship, { x: B.x, y: B.y, head: B.head, thrust: 0 }); touchdown(view, B); } }
       }
+      const groove = trip || scene || still ? 0 : fun.level(now);   // everybody dances
+      if (groove) { const me = taken ? ufo : ship, p = Math.sin(now / 1000 * Math.PI * 2); me.head += p * .3 * groove; me.x += B.nx * fun.beat(now) * me.size * .4 + (B.land ? 0 : p * me.size * .3 * groove); me.y += B.ny * fun.beat(now) * me.size * .4; }
       // exhaust trail
       if (!taken && ship.thrust > .1 && !still) {
         const c = Math.cos(ship.pitch), ux = -Math.sin(ship.head) * c, uy = -Math.cos(ship.head) * c;   // nose direction on screen
@@ -282,7 +319,7 @@ function createRocket(fx) {
           puff(view, ship.x - ux * ship.size * .95 + j(), ship.y - uy * ship.size * .95 + j(), -ux * v + j() * 6, -uy * v + j() * 6, ship.size * (hot ? .1 : .13), busy ? (hot ? .5 : 1.1) : .7, hot ? (Math.random() < .5 ? '255,170,70' : '255,226,160') : '176,196,205', hot, hot ? .6 : 2.6);
         }
       }
-      if (on && audio) { const t = audio.c.currentTime; audio.engine.gain.setTargetAtTime(taken || !(trip || scene) ? 0 : ship.thrust * (scene ? .5 : .9), t, .08); audio.hum.gain.setTargetAtTime(taken && trip ? .07 * ufo.thrust : 0, t, .1); audio.hums.forEach((o, i) => o.frequency.setTargetAtTime([220, 331][i] * (1 + ufo.thrust * .7), t, .15)); audio.low.frequency.setTargetAtTime(140 + ship.thrust * 620, t, .1); }
+      if (on && audio) { const t = audio.c.currentTime; audio.engine.gain.setTargetAtTime(taken || !(trip || scene) ? 0 : ship.thrust * (scene ? .5 : .9), t, .08); audio.hum.gain.setTargetAtTime(taken && (trip || scene?.show) ? .07 * ufo.thrust : 0, t, .1); audio.hums.forEach((o, i) => o.frequency.setTargetAtTime([220, 331][i] * (1 + ufo.thrust * .7), t, .15)); audio.low.frequency.setTargetAtTime(140 + ship.thrust * 620, t, .1); }
       if (!scene) ship.alpha = taken ? 0 : Math.min(1, ship.alpha + dt * 1.5);
     },
     drawFx(view, dt, dpr, now) { drawPuffs(view, dt, dpr); drawScene(view, dt, now); },

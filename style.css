@@ -42,12 +42,18 @@ h1 { font: 400 clamp(32px, 8.4vw, 46px)/1.05 var(--display); text-shadow: 0 2px 
   display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--panel); color: var(--ink); font: 700 17px/1 Figtree, system-ui, sans-serif; cursor: pointer; z-index: 2;
 }
 #tools #spin { right: calc(var(--right) + 52px); }
+#tools #party { right: calc(var(--right) + 104px); }
+#party svg { width: 24px; height: 24px; stroke-width: 1.4; }
+#tools #party[aria-pressed=true] { background: #ff4fa3; color: #14060d; }
 #spin span { display: none; }
 #sound[aria-pressed=false] .wave, #sound[aria-pressed=true] .mute { display: none; }
 .l0 #tools #spin { top: auto; bottom: calc(54px + var(--bottom)); left: 0; right: 0; margin: auto; width: max-content; height: 50px; padding: 0 24px 0 20px; border-radius: 25px; background: var(--ink); color: #0b1114; }
 .l0 #spin span { display: inline; }
+.l0 #tools #party { top: auto; right: auto; bottom: calc(54px + var(--bottom)); left: calc(50% + 93px); width: 50px; height: 50px; border-radius: 25px; }
+@media (max-width: 345px) { .l1 #party, .l2 #party { display: none; } }
 .side.l2 #tools #sound { right: calc(min(44vw, 460px) + var(--right) + 16px); }
 .side.l2 #tools #spin { right: calc(min(44vw, 460px) + var(--right) + 68px); }
+.side.l2 #tools #party { right: calc(min(44vw, 460px) + var(--right) + 120px); }
 #hint { position: absolute; left: 0; right: 0; bottom: calc(20px + var(--bottom)); text-align: center; color: var(--soft); pointer-events: none; padding-inline: 16px; }
 
 #siblings { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 8px var(--right) calc(12px + var(--bottom)) var(--left); }

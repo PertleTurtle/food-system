@@ -242,9 +242,12 @@ function frame(now) {
   ctx.globalAlpha = .85 * (1 - g1 * .88); if (gas) { const o = ctx.globalAlpha; ctx.globalAlpha = o * gasFade; ctx.drawImage(gas, X(0) - gw / 2, Y(0) - gh / 2, gw, gh); ctx.globalAlpha = o; } ctx.drawImage(galaxyArt, X(0) - gw / 2, Y(0) - gh / 2, gw, gh); ctx.globalAlpha = 1;
   const hd = renderer && !renderer.failed();
   if (hd) renderer.begin(time);
+  const fun = rocket.fun, dance = calm.matches ? 0 : fun.level(now), beat = dance && fun.beat(now);
+  const mirror = (x, y, r, a, glow) => { if (hd && dance * a > .01) renderer.special('ball', { x: x * bodyScale, y: y * bodyScale, r: r * bodyScale }, 1.7, { uTime: time, uAlpha: dance * a, uBeat: beat, uGlow: glow }); };
   const draw = b => { b.x *= bodyScale; b.y *= bodyScale; b.r *= bodyScale; (hd ? renderer.draw : paint)(b); };
 
   if (hd && g1 < 1 && holeOpen()) renderer.special('hole', { x: X(0) * bodyScale, y: Y(0) * bodyScale, r: holeR() * S * bodyScale }, 4.2, { uTime: time, uAlpha: (1 - g1) * gasFade, c1: [1, .42, .3] });
+  if (g1 < 1 && holeOpen()) mirror(X(0), Y(0), holeR() * S * 1.5 * (1 + beat * .12), 1 - g1, [1, .6, .8]);
   for (const s of systems) {
     s.vis = mix(s.vis, !sys || sys === s || (flight && flight.hop && level === 1) ? 1 : 0, 1 - Math.exp(-dt * 5));
     const x = X(s.x), y = Y(s.y), R = Rg * S * 1.5, v = Math.max(s.vis, 1 - g1);
@@ -258,14 +261,16 @@ function frame(now) {
       for (const p of s.planets) { ctx.beginPath(); ctx.ellipse(x, y, p.orbit * Rg * S * ax, p.orbit * Rg * S * ay, 0, 0, TAU); ctx.stroke(); }
       s.kick = (s.kick || 0) * Math.exp(-dt * 5);
       draw({ x, y, r: sunR() * S * (1 + s.kick * .55), style: 'sun', colors: [s.color], seed: s.seed, alpha: v * (1 - g2 * .45) });
+      mirror(x, y, sunR() * S * (1 + s.kick * .55 + beat * .12), v * (1 - g2 * .45), s.color);
     }
     setLabel(s.el, x, y + Rg * S * ay * .98 + 6, clamp(2.1 - g1 * 3, 0, 1), hot === s);
     for (const p of s.planets) {
-      const [wx, wy] = bodyPos(p), sx = X(wx), sy = Y(wy), r = planetR(p) * S;
+      const [wx, wy] = bodyPos(p), sx = X(wx), sy = Y(wy), r = planetR(p) * S * (1 + (p.kick || 0) * .1 * Math.sin(now / 45) + beat * (p.i % 2 ? .05 : .1));
+      if (p.kick) { p.kick *= Math.exp(-dt * 3); p.twist = (p.twist || 0) + dt * p.kick * 9; if (p.kick < .01) p.kick = 0; }
       if (v > .02) {
         const d = Math.hypot(s.x - wx, s.y - wy) || 1;
         const light = [mix((s.x - wx) / d * .8, -.55, g2), mix(-(s.y - wy) / d * .8, .5, g2), .72];
-        draw({ x: sx, y: sy, r: r * (hot === p ? 1.08 : 1), key: p.key, glow: s.color, style: p.style, colors: p.colors, seed: p.seed, spin: time * .14 + p.seed, tilt: p.tilt, rings: p.rings, light, alpha: v });
+        draw({ x: sx, y: sy, r: r * (hot === p ? 1.08 : 1), key: p.key, glow: s.color, style: p.style, colors: p.colors, seed: p.seed, spin: time * .14 + p.seed + (p.twist || 0), tilt: p.tilt, rings: p.rings, light, alpha: v });
       }
       const near = sys === s ? clamp(1 - Math.abs(Math.log(S / sysS)) * 1.9, 0, 1) : 0;
       setLabel(p.el, sx, sy + r * (p.rings ? 1.35 : 1.12) + 6, near, hot === p);
@@ -273,16 +278,25 @@ function frame(now) {
   }
 
   const view = { cx, cy, S, W, H };
-  toScreen = [X, Y, S, time];
+  toScreen = [X, Y, S, time]; lastView = view;
+  fun.frame(now, dt, view, calm.matches || !hd ? null : level < 2 && !rocket.scene, calm.matches);
+  if ($('party').getAttribute('aria-pressed') !== String(fun.party)) $('party').setAttribute('aria-pressed', fun.party);
   rocket.update(now, dt, () => berth(level, sys, planet, time, X, Y, S), view, calm.matches);
   rocket.drawFx(view, dt, Math.min(dpr, 2), now); stage.classList.toggle('scene', rocket.scene);
   if (!hd) return rocket.drawPlain(Math.min(dpr, 2));
   const glow = sys ? sys.color : [.7, .8, 1];
-  for (const [kind, k, ext] of [['ship', rocket.ship, 2.3], ['ufo', rocket.ufo, 1.5]]) if (k.alpha > 0) {
-    renderer.special(kind, { x: k.x * bodyScale, y: k.y * bodyScale, r: k.size * bodyScale }, ext, { uTime: time, uHead: k.head, uPitch: k.pitch, uRoll: k.roll, uThrust: k.thrust * (.9 + .1 * Math.sin(time * 47)), uAlpha: k.alpha, uLight: [-.5, .55, .7], uGlow: glow });
+  const actor = (kind, k, ext, more) => renderer.special(kind, { x: k.x * bodyScale, y: k.y * bodyScale, r: (k.size ?? k.r) * bodyScale }, ext, { uTime: time, uHead: k.head, uPitch: k.pitch, uRoll: k.roll, uAlpha: k.alpha ?? 1, uLight: [-.5, .55, .7], uGlow: glow, ...more });
+  const flame = k => k.thrust * (.9 + .1 * Math.sin(time * 47));
+  for (const k of fun.extras) {
+    if (k.kind === 'rock') draw({ x: k.x, y: k.y, r: k.r, key: k.food.key, style: k.food.style, colors: k.food.colors, seed: k.food.seed, spin: k.spin, tilt: k.tilt, light: [-.5, .55, .7], glow, alpha: k.alpha });
+    else if (k.kind === 'tunnel') renderer.special('tunnel', { x: k.x * bodyScale, y: k.y * bodyScale, r: k.r * bodyScale }, 1, { uTime: k.speed, uAlpha: k.alpha });
+    else if (k.kind === 'cow') actor('cow', k, 1.05);
+    else actor('ship', k, 2.3, { uThrust: flame(k), uPolice: 1 });
   }
+  if (rocket.ship.alpha > 0) actor('ship', rocket.ship, 2.3, { uThrust: flame(rocket.ship), uPolice: 0 });
+  if (rocket.ufo.alpha > 0) actor('ufo', rocket.ufo, 1.5, { uThrust: flame(rocket.ufo) });
 }
-let toScreen = null;
+let toScreen = null, lastView = null;
 const home0 = to => ({ ox: to[0], oy: to[1], s: W / to[2] });
 
 // ---------- flying ----------
@@ -323,10 +337,10 @@ function go(lv, s, p, opt = {}) {
     const far = Math.abs(lv - was[0]) > 1 || (lv === 2 && was[0] === 2 && !opt.hop);   // across the whole galaxy
     flyCam(home(), opt.out, opt.ms || (moved && !opt.hop ? (far ? 3000 : opt.out ? 1250 : 1750) : 0), opt.hop);
     if (moved) {
-      const extra = lv === 2 ? 1000 : 450, caught = !calm.matches && toScreen && rocket.caught();
+      const extra = lv === 2 ? 1000 : 450, fate = !calm.matches && toScreen && rocket.fate(renderer && !renderer.failed());
       flight.late = flight.ms * .1;
-      if (caught) { const rest = Math.max(1200, flight.ms * .65); Object.assign(flight, { hold: rocket.HOLD, ms: rocket.HOLD + rest, late: rest * .1 }); }
-      rocket.start(toScreen && (() => berth(...was, toScreen[3], ...toScreen.slice(0, 3))), flight.ms + extra, kind, caught && flight.ms - flight.hold + extra);
+      if (fate) { const rest = Math.max(1200, flight.ms * .65); Object.assign(flight, { hold: fate.hold, ms: fate.hold + rest, late: rest * .1 }); }
+      rocket.start(toScreen && (() => berth(...was, toScreen[3], ...toScreen.slice(0, 3))), flight.ms + extra, kind, fate, fate && flight.ms - flight.hold + extra);
     }
   }
   if (opt.jump) rocket.skip();
@@ -459,6 +473,18 @@ function nearest(px, py) { // closest thing one level in, with its distance in b
   return { best, hit: dist <= 1 ? best : null };
 }
 const overHole = (px, py) => { const [x, y] = screenPos(0, 0); return level === 0 && holeOpen() && Math.hypot(px - x, py - y) < Math.max(34, holeR() * cam.s * 2.4); };
+// Tapping something that is not a destination: the cow moos, suns flare, the planet you are at spins.
+function poke(px, py) {
+  if (!lastView) return false;
+  const { fun } = rocket, rgb = c => c.map(v => Math.round(v * 255)).join();
+  if (fun.overCow(px, py)) { fun.pokeCow(lastView); return true; }
+  if (calm.matches || rocket.scene || !level) return false;
+  const [x, y] = level === 1 ? screenPos(sys.x, sys.y) : screenPos(...bodyPos(planet)), r = (level === 1 ? sunR() * 1.25 : planetR(planet)) * cam.s;
+  if (Math.hypot(px - x, py - y) > r) return false;
+  if (level === 1) { sys.kick = 1; fun.burst(lastView, x, y, rgb(sys.color), 44, 9, 260); [0, 4, 7, 12].forEach((n, i) => rocket.tone(220 * 2 ** ((n + [0, 2, 4, 7, 9][sys.i % 5]) / 12), .13, .9, 'triangle', 1, i * .05)); }
+  else { planet.kick = 1; for (const c of planet.colors.slice(0, 3)) fun.burst(lastView, px, py, rgb(c), 9, 6, 150); rocket.tone(190, .35, .3, 'sine', 2.4); rocket.tone(420, .12, .18, 'triangle', .5, .1); }
+  return true;
+}
 const enter = (b, opt) => level === 0 ? go(1, b, null, opt) : go(2, sys, b, opt);
 function zoomAt(px, py, f) {
   const base = home().s, s1 = clamp(cam.s * f, base * (level ? .16 : .6), base * (level === 2 ? 1.35 : 7));
@@ -490,7 +516,7 @@ stage.addEventListener('pointerdown', e => {
 });
 addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId);
-  if (!p) { if (e.pointerType === 'mouse' && systems.length) { hot = e.target.closest('#sheet, button') ? null : nearest(e.clientX, e.clientY).hit; stage.style.cursor = hot || (!e.target.closest('#sheet, button') && overHole(e.clientX, e.clientY)) ? 'pointer' : ''; } return; }
+  if (!p) { if (e.pointerType === 'mouse' && systems.length) { hot = e.target.closest('#sheet, button') ? null : nearest(e.clientX, e.clientY).hit; stage.style.cursor = hot || (!e.target.closest('#sheet, button') && (overHole(e.clientX, e.clientY) || rocket.fun.overCow(e.clientX, e.clientY))) ? 'pointer' : ''; } return; }
   const dtm = Math.max(1, e.timeStamp - (p.t || e.timeStamp - 16));
   g.vx = mix(g.vx, (e.clientX - p.x) / dtm, .4); g.lastMove = e.timeStamp;
   p.x = e.clientX; p.y = e.clientY; p.t = e.timeStamp;
@@ -508,7 +534,7 @@ function release(e) {
   const q = g; g = null;
   if (!q.live) return;
   if (q.multi) return settle((q.focal || q.mid).x, (q.focal || q.mid).y, cam.s / q.s);
-  if (e.type === 'pointerup' && q.far < 8) { const { hit } = nearest(q.x, q.y); return hit ? enter(hit) : overHole(q.x, q.y) ? surprise() : settle(q.x, q.y, 1); }
+  if (e.type === 'pointerup' && q.far < 8) { if (rocket.fun.overCow(q.x, q.y)) { poke(q.x, q.y); return settle(q.x, q.y, 1); } const { hit } = nearest(q.x, q.y); if (!hit) poke(q.x, q.y); return hit ? enter(hit) : overHole(q.x, q.y) ? surprise() : settle(q.x, q.y, 1); }
   const dx = e.clientX - q.x, dy = e.clientY - q.y, v = e.timeStamp - (q.lastMove || 0) < 80 ? q.vx : 0;
   if (e.type === 'pointerup' && level && Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > 70 || Math.abs(v) > .45 && dx * v > 0)) return sibling(dx < 0 ? 1 : -1, { out: true });
   settle(q.x, q.y, 1);
@@ -533,6 +559,7 @@ for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, 
 
 $('back').onclick = () => up();
 $('spin').onclick = surprise;
+$('party').onclick = () => { if (!rocket.scene) rocket.fun.toggleParty(); };
 $('sound').setAttribute('aria-pressed', rocket.soundOn);
 $('sound').onclick = e => { const on = rocket.sound(); e.currentTarget.setAttribute('aria-pressed', on); };
 $('prev').onclick = () => sibling(-1, { keepFocus: true });
@@ -557,7 +584,7 @@ function start(json) {
     labelBox.append(b.el);
   }
   document.fonts?.ready.then(() => systems.flatMap(s => [s, ...s.planets]).forEach(b => { b.el._w = 0; }));
-  renderer?.prepare(systems.flatMap(s => s.planets));
+  renderer?.prepare(systems.flatMap(s => s.planets)); rocket.fun.menu = systems.flatMap(s => s.planets);
   resize();
   if (location.hash.length > 1) readHash(true);
   else { showUI(); cam.s = .22; Object.assign(rocket.ship, { x: W / 2, y: H * 1.15, size: 60 }); flyCam(home(), true, 2200); if (!calm.matches) rocket.start(null, 2800, 'in'); }

@@ -347,7 +347,7 @@ precision highp float;
 #define OCT 3
 in vec2 p;
 out vec4 outColor;
-uniform float uRad, uTime, uSeed, uHead, uPitch, uRoll, uThrust, uAlpha;
+uniform float uRad, uTime, uSeed, uHead, uPitch, uRoll, uThrust, uAlpha, uPolice;
 uniform vec3 uLight, uGlow;
 ${NOISE}
 ${ROT}
@@ -378,7 +378,7 @@ void main(){
     for(int i = 0; i < 4; i++){ vec3 e = i == 0 ? vec3(1., -1., -1.) : i == 1 ? vec3(-1., -1., 1.) : i == 2 ? vec3(-1., 1., -1.) : vec3(1.); n += e * model(q + e * .004).x; }
     n = normalize(n);
     vec3 L = M * normalize(uLight), V = -rd, base = vec3(.96, .92, .84); float gloss = .55;
-    vec3 red = vec3(.93, .19, .12);
+    vec3 red = mix(vec3(.93, .19, .12), vec3(.08, .2, .72), uPolice);
     if(m > 2.5) base = red; else if(m > 1.5){ base = vec3(.3, .33, .36); gloss = .9; }
     else {
       if(q.y > .56) base = red;
@@ -471,6 +471,104 @@ void main(){
   outColor = vec4(min(col * cover + halo, vec3(1.)), max(cover, halo.g)) * uAlpha;
 }`;
 
+// ---------- the space cow: spotted, floating, in a glass helmet. Faces +x ----------
+const COW = `#version 300 es
+precision highp float;
+#define OCT 2
+in vec2 p;
+out vec4 outColor;
+uniform float uRad, uSeed, uHead, uPitch, uRoll, uAlpha;
+uniform vec3 uLight, uGlow;
+${NOISE}
+${ROT}
+float egg(vec3 q, vec3 r){ float a = length(q / r); return a * (a - 1.) / length(q / (r * r)); }
+float rod(vec3 q, vec3 a, vec3 b, float r){ vec3 u = q - a, v = b - a; return length(u - v * clamp(dot(u, v) / dot(v, v), 0., 1.)) - r; }
+vec2 model(vec3 q){
+  vec3 m = vec3(q.xy, abs(q.z)), l = vec3(abs(q.x + .03), m.yz); vec2 res = vec2(egg(q, vec3(.45, .29, .27)), 1.); float d;
+  d = egg(q - vec3(.5, .22, 0.), vec3(.17, .18, .15)); d = min(d, rod(q, vec3(.3, .1, 0.), vec3(.48, .2, 0.), .13)); if(d < res.x) res = vec2(d, 1.);
+  d = egg(q - vec3(.64, .15, 0.), vec3(.1, .085, .12)); if(d < res.x) res = vec2(d, 2.);
+  d = min(egg(m - vec3(-.14, -.26, .0), vec3(.13, .1, .1)), length(m - vec3(-.14, -.36, .04)) - .025); if(d < res.x) res = vec2(d, 2.);
+  d = egg(m - vec3(.45, .3, .18), vec3(.05, .035, .09)); if(d < res.x) res = vec2(d, 3.);
+  d = rod(m, vec3(.47, .36, .07), vec3(.48, .45, .1), .022); if(d < res.x) res = vec2(d, 4.);
+  d = rod(l, vec3(.25, -.15, .14), vec3(.32, -.46, .16), .065); if(d < res.x) res = vec2(d, q.y < -.42 ? 3. : 1.);
+  d = rod(q, vec3(-.42, .1, 0.), vec3(-.6, -.12, 0.), .02); if(d < res.x) res = vec2(d, 1.);
+  d = length(q - vec3(-.61, -.15, 0.)) - .05; if(d < res.x) res = vec2(d, 3.);
+  return res;
+}
+void main(){
+  mat3 M = transpose(rz(uHead) * rx(uPitch) * ry(uRoll));
+  vec3 ro = M * vec3(p, 2.4), rd = M * vec3(0., 0., -1.), L = M * normalize(uLight), V = -rd;
+  float t = 1.2, best = 9., bt = 0.;
+  for(int i = 0; i < 56; i++){ float d = model(ro + rd * t).x; if(d < best){ best = d; bt = t; } if(d < .002 || t > 3.6) break; t += d * .9; }
+  float cover = clamp(1.2 - best * uRad, 0., 1.); vec3 col = vec3(0.);
+  if(cover > 0.){
+    vec3 q = ro + rd * bt, n = vec3(0.); float m = model(q).y;
+    for(int i = 0; i < 4; i++){ vec3 e = i == 0 ? vec3(1., -1., -1.) : i == 1 ? vec3(-1., -1., 1.) : i == 2 ? vec3(-1., 1., -1.) : vec3(1.); n += e * model(q + e * .004).x; }
+    n = normalize(n);
+    vec3 base = vec3(.96, .94, .9), ink = vec3(.09, .08, .1);
+    if(m > 3.5) base = vec3(.85, .74, .55); else if(m > 2.5) base = ink; else if(m > 1.5) base = vec3(.96, .58, .62);
+    else base = mix(base, ink, smoothstep(.55, .58, noise(q * 4.2 + 3.7)));
+    vec2 eye = vec2(length((q - vec3(.615, .27, .1 * sign(q.z))) * vec3(1., .8, 1.)), length(q - vec3(.64, .295, .11 * sign(q.z))));
+    if(m < 1.5) base = mix(base, vec3(1.), smoothstep(.062, .055, eye.x)); if(m < 1.5) base = mix(base, vec3(.02), smoothstep(.04, .034, eye.x));
+    if(m > 1.5 && m < 2.5 && q.x > .5) base = mix(base, vec3(.45, .18, .22), smoothstep(.026, .02, length(vec2(q.y - .17, abs(q.z) - .045))) * step(.68, q.x));
+    float dif = max(0., dot(n, L)), rim = pow(1. - max(0., dot(n, V)), 3.);
+    col = base * base * (1.5 * dif + .22) + rim * (uGlow * .5 + .1) + pow(max(0., dot(reflect(-L, n), V)), 24.) * .18;
+    col += smoothstep(.016, .01, eye.y) * step(m, 1.5);
+    col = sqrt(clamp(col / (1. + col * .22), 0., 1.));
+  }
+  // helmet
+  vec3 o = ro - vec3(.54, .24, 0.); float b = dot(o, rd), h = b * b - dot(o, o) + .115, ga = 0.; vec3 glass = vec3(0.);
+  if(h > 0.){ vec3 n = normalize(o + rd * (-b - sqrt(h))); float f = pow(1. - max(0., dot(n, V)), 2.5); ga = (.1 + .6 * f) * smoothstep(0., .02, h); glass = vec3(.6, .85, 1.) * ga + pow(max(0., dot(reflect(-L, n), V)), 60.) * 1.2; }
+  float a = max(cover, clamp(max(ga, glass.r), 0., 1.));
+  outColor = vec4(min(col * cover * (1. - ga * .5) + glass, vec3(1.)), a) * uAlpha;
+}`;
+
+// ---------- mirror ball ----------
+const BALL = `#version 300 es
+precision highp float;
+#define OCT 2
+in vec2 p;
+out vec4 outColor;
+uniform float uRad, uSeed, uTime, uAlpha, uBeat;
+uniform vec3 uGlow;
+${NOISE}
+${ROT}
+void main(){
+  float r = length(p), cover = clamp((1. - r) * uRad + .5, 0., 1.); vec3 col = vec3(0.);
+  if(cover > 0.){
+    vec3 n = vec3(p, sqrt(max(0., 1. - r * r))), q = ry(uTime * .7) * rx(-.25) * n;
+    float rows = 15., lat = asin(clamp(q.y, -1., 1.)) / 3.14159 * rows, row = floor(lat) + .5, cl = cos(row / rows * 3.14159), num = max(3., floor(cl * rows * 2.)), lon = atan(q.z, q.x) / 6.28318 * num, id = floor(lon) + .5;
+    vec2 e = abs(vec2(fract(lat), fract(lon)) - .5); float gap = smoothstep(.5, .43, max(e.x, e.y));
+    float la = row / rows * 3.14159, lo = id / num * 6.28318; vec3 tn = transpose(ry(uTime * .7) * rx(-.25)) * vec3(cos(la) * cos(lo), sin(la), cos(la) * sin(lo));
+    vec3 R = reflect(vec3(0., 0., -1.), tn); float k = hash(vec3(row, id, 3.)), sky = noise(R * 3. + vec3(0., uTime * .4, 0.));
+    vec3 hue = .5 + .5 * cos(6.28318 * (sky + k * .35 + uTime * .12) + vec3(0., 2.1, 4.2));
+    col = mix(vec3(.16, .18, .24), hue, .55) * (.35 + 1.1 * smoothstep(.3, .8, sky)) + uGlow * .15;
+    col += pow(max(0., dot(R, normalize(vec3(-.5, .6, .65)))), 14.) * 1.6 + step(.93, fract(k * 7. + uTime * .45)) * .9;
+    col *= gap * (.55 + .45 * n.z) * (.85 + .4 * uBeat); col = sqrt(clamp(col / (1. + col * .2), 0., 1.));
+  }
+  float halo = exp(-max(r - 1., 0.) * 5.) * (.22 + .4 * uBeat) * smoothstep(1.7, 1.2, r) * (1. - cover);
+  float star = exp(-abs(p.x + .42) * 26.) * exp(-abs(p.y - .5) * 3.4) + exp(-abs(p.y - .5) * 26.) * exp(-abs(p.x + .42) * 3.4);
+  col = col * cover + (uGlow * .6 + .4) * halo + star * (.35 + .65 * uBeat) * smoothstep(1.7, 1.1, r);
+  outColor = vec4(min(col, vec3(1.)), clamp(max(cover, max(col.r, max(col.g, col.b))), 0., 1.)) * uAlpha;
+}`;
+
+// ---------- inside the wormhole ----------
+const TUNNEL = `#version 300 es
+precision highp float;
+#define OCT 3
+in vec2 p;
+out vec4 outColor;
+uniform float uSeed, uTime, uAlpha;
+${NOISE}
+void main(){
+  vec2 q = p - vec2(sin(uTime * 1.7), cos(uTime * 1.3)) * .07 * (1. - length(p)); float r = length(q) + .002, z = .32 / r + uTime * 2.6, a = atan(q.y, q.x) + z * .32 + uTime * .5;
+  vec2 c = vec2(cos(a), sin(a)); float cloud = fbm(vec3(c * 1.6, z * .9)), lines = pow(noise(vec3(c * 8., z * .35)), 3.), hoop = pow(.5 + .5 * sin(z * 3.2), 6.);
+  vec3 col = mix(vec3(.10, .02, .30), vec3(.95, .18, .55), smoothstep(.3, .7, cloud)); col = mix(col, vec3(.10, .65, .95), smoothstep(.45, .85, noise(vec3(c * 1.2 + 4., z * .5))));
+  col = col * (.35 + cloud) + vec3(1., .75, .4) * lines * 1.1 + vec3(.5, .8, 1.) * hoop * .18;
+  col *= smoothstep(.0, .28, r) * (1.15 - .5 * r); col += vec3(1., .93, .85) * exp(-r * 8.) * 1.5;
+  outColor = vec4(min(col / (1. + col * .25), vec3(1.)), 1.) * uAlpha;
+}`;
+
 // ---------- black hole: light bent around a dark disc, with a hot ring of gas ----------
 const HOLE = `#version 300 es
 precision highp float;
@@ -542,7 +640,7 @@ function createPlanetRenderer(canvas) {
     return p;
   }
   function setup() {
-    body = program(QUAD, BODY); bakes = {}; dust = program(FULL, DUST); extra = { ship: program(QUAD, SHIP), ufo: program(QUAD, SAUCER), hole: program(QUAD, HOLE) };
+    body = program(QUAD, BODY); bakes = {}; dust = program(FULL, DUST); extra = { ship: program(QUAD, SHIP), ufo: program(QUAD, SAUCER), hole: program(QUAD, HOLE), cow: program(QUAD, COW), ball: program(QUAD, BALL), tunnel: program(QUAD, TUNNEL) };
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
