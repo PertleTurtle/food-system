@@ -81,8 +81,8 @@
           "link": "https://www.culvers.com/",
           "image": "",
           "planet": {
-            "style": "burger",
-            "colors": ["#eab354", "#6b3417", "#74b03a", "#ffc629"],
+            "style": "curd",
+            "colors": ["#eda53a", "#b8651c", "#fff3cc", "#fbd27a"],
             "size": 1.2
           }
         },

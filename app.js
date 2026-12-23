@@ -14,6 +14,8 @@ let W = 0, H = 0, dpr = 1, bodyScale = 2, side = false;
 let systems = [], Rg = 60, ax = 1, ay = 1, galaxyArt = null, data = null;
 let level = 0, sys = null, planet = null;          // where we are (or are flying to)
 const cam = { ox: 0, oy: 0, s: 1 };                // offset from the anchor body, and scale
+let nebula = null, gas = null, gasFade = 0, quality = 1, slow = 0, sheetTimer = 0;
+const drift = { x: 0, y: 0, px: null, py: 0, vx: 0, vy: 0, s: 1 };  // how far the stars have slid by
 let flight = null, orbitTime = 0, orbitSpeed = 1, hot = null;
 
 // ---------- data ----------
@@ -32,7 +34,7 @@ function readData(json) {
       const look = r.planet || {}, moon = look.type === 'moon', spread = list.length > 1 ? j / (list.length - 1) : .6;
       return {
         ...r, key: unique(key + '--' + slug(r.id || r.name)), i: j, sys: s,
-        style: look.style in STYLES ? look.style : 'continents', rings: !!look.rings,
+        style: look.style in SURFACES ? look.style : 'continents', rings: !!look.rings,
         hex: look.colors || [c.color], colors: (look.colors || [c.color]).map(hexToRgb),
         size: clamp(look.size || (moon ? .66 : 1), .4, 1.4) * crowd,
         // neighbours in angle sit on far-apart orbits so names stay readable
@@ -86,52 +88,78 @@ function home() {
   return { s, ox: (W / 2 - px) / s, oy: (H / 2 - py) / s };
 }
 
+let paintedFor = '';
 function resize() {
-  W = stage.clientWidth; H = stage.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2);
-  bodyScale = renderer ? 2 : dpr; // planets render at 2x everywhere so their edges stay smooth
+  W = stage.clientWidth; H = stage.clientHeight; dpr = Math.min(devicePixelRatio || 1, 3) * quality;
+  bodyScale = renderer ? Math.max(2 * quality, dpr) : dpr; // at least 2x, so edges stay smooth
   for (const [c, k] of [[sky, dpr], [bodies, bodyScale]]) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
   side = W > H * 1.05 && W >= 600;
   stage.classList.toggle('side', side);
   sheet.style.setProperty('--sheet-top', Math.round(62 + Math.min(W * .29, H * .135) * 2.2) + 'px');
   if (!systems.length) return;
-  place(); paintGalaxy();
+  place();
+  const key = W + 'x' + H; if (key !== paintedFor) { paintedFor = key; paintGalaxy(); }
   flight = null; Object.assign(cam, home());
+}
+function refit() { // new resolution, same view
+  const keep = { ...cam }, f = flight; resize(); Object.assign(cam, keep); flight = f;
 }
 
 // ---------- backdrop ----------
+function paintGas() { // clouds behind everything, once the GPU is ready for them
+  const k = Math.min(devicePixelRatio || 1, 2), arms = [0, 1, 2].map(i => systems[i % systems.length].color), w = W > H ? 1800 : 1000;
+  nebula = renderer.paint(0, W * 1.15 * k, H * 1.15 * k, arms, 3.3);
+  gas = renderer.paint(1, w, Math.round(w * clamp(H / W, .5, 2)), arms, 7.7);
+}
 function paintGalaxy() {
-  const w = W > H ? 1600 : 900, h = Math.round(w * clamp(H / W, .5, 2)), c = document.createElement('canvas');
+  const w = W > H ? 2000 : 1200, h = Math.round(w * clamp(H / W, .5, 2)), c = document.createElement('canvas'), u = w / (W > H ? 1500 : 850);
   c.width = w; c.height = h;
   const g = c.getContext('2d'), rnd = random(12), gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
   g.globalCompositeOperation = 'lighter';
-  g.translate(w / 2, h / 2); g.scale(w / 2, h / 2);
-  const core = g.createRadialGradient(0, 0, 0, 0, 0, .55);
-  core.addColorStop(0, 'rgba(255,232,214,.75)'); core.addColorStop(.18, 'rgba(255,170,150,.3)'); core.addColorStop(1, 'rgba(60,120,130,0)');
-  g.fillStyle = core; g.fillRect(-1, -1, 2, 2);
-  const px = 2 / w, py = 2 / h, arms = 3;
-  for (let i = 0; i < 11000; i++) {
-    const t = Math.pow(rnd(), .75), arm = i % arms;
-    const a = arm / arms * TAU + t * 4.6 + gauss() * (.62 - t * .2), r = t * .84 + gauss() * .05;
-    const col = systems[arm % systems.length].color, m = clamp(t * 1.2 - .1, 0, .75);
-    const rgb = [255, 236, 220].map((v, k) => Math.round(mix(v, col[k] * 200 + 55, m)));
-    const big = rnd() < .05, dot = big ? 16 + rnd() * 34 : .6 + rnd() * rnd() * 2.2;
-    g.fillStyle = `rgba(${rgb},${big ? .028 : (.25 + rnd() * .55) * (1.05 - t * .8)})`;
-    g.beginPath(); g.ellipse(Math.cos(a) * r, Math.sin(a) * r, dot * px, dot * py, 0, 0, TAU); g.fill();
+  for (let i = 0; i < 15000; i++) {
+    const t = Math.pow(rnd(), .72), arm = i % 3;
+    const a = arm / 3 * TAU + t * 4.6 + gauss() * (.6 - t * .2), r = t * .84 + gauss() * .05;
+    const col = systems[arm % systems.length].color, m = clamp(t * 1.2 - .1, 0, .7), bright = rnd() < .006;
+    const rgb = [255, 238, 224].map((v, j) => Math.round(mix(v, col[j] * 200 + 55, m)));
+    const x = w / 2 * (1 + Math.cos(a) * r), y = h / 2 * (1 + Math.sin(a) * r), dot = (bright ? 1 + rnd() * .7 : .35 + rnd() * rnd() * 1.05) * u;
+    if (bright) { const q = g.createRadialGradient(x, y, 0, x, y, dot * 6); q.addColorStop(0, `rgba(${rgb},.5)`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(x - dot * 6, y - dot * 6, dot * 12, dot * 12); }
+    g.fillStyle = `rgba(${rgb},${bright ? 1 : (.3 + rnd() * .6) * (1.05 - t * .7)})`;
+    g.beginPath(); g.arc(x, y, dot, 0, TAU); g.fill();
   }
-  galaxyArt = c;
+  galaxyArt = c; nebula = gas = null;
 }
 
-const stars = (() => { const r = random(5); return Array.from({ length: 5 }, () => Array.from({ length: 48 }, () => [r(), r(), .5 + r() * r() * 1.5, .35 + r() * .65])); })();
-function drawStars(cx, cy) {
-  const T = Math.max(W, H) * 1.05, z = Math.log2(cam.s) * .55 + 40;
-  ctx.fillStyle = '#eaf6f4';
+const starArt = ['#ffffff', '#bfe0ff', '#ffdcb8'].map(color => { // soft glow with a fine cross flare
+  const c = document.createElement('canvas'); c.width = c.height = 96;
+  const g = c.getContext('2d'), q = g.createRadialGradient(48, 48, 0, 48, 48, 30);
+  q.addColorStop(0, '#fff'); q.addColorStop(.09, '#fff'); q.addColorStop(.16, color + '66'); q.addColorStop(1, color + '00');
+  g.fillStyle = q; g.fillRect(0, 0, 96, 96);
+  for (const flip of [0, 1]) { const l = flip ? g.createLinearGradient(48, 0, 48, 96) : g.createLinearGradient(0, 48, 96, 48); l.addColorStop(0, color + '00'); l.addColorStop(.5, color + 'cc'); l.addColorStop(1, color + '00'); g.fillStyle = l; flip ? g.fillRect(47.4, 0, 1.2, 96) : g.fillRect(0, 47.4, 96, 1.2); }
+  return c;
+});
+const stars = (() => { const r = random(5); return Array.from({ length: 5 }, () => Array.from({ length: 80 }, () => { const m = r() ** 5; return [r(), r(), .35 + m * 1.7, .3 + r() * .7, r() * 3 | 0, r() * TAU]; })); })();
+function drawStars(cx, cy, time) {
+  // Slide with the camera; quick flights stretch the stars into streaks.
+  if (drift.px === null) { drift.px = cx; drift.py = cy; }
+  const mx = clamp((cx - drift.px) * cam.s * .32, -90, 90), my = clamp((cy - drift.py) * cam.s * .32, -90, 90), grow = clamp(Math.log(cam.s / drift.s), -.2, .2);
+  drift.x += mx; drift.y += my; drift.px = cx; drift.py = cy; drift.s = cam.s;
+  drift.vx = mix(drift.vx, mx, .5); drift.vy = mix(drift.vy, my, .5);
+  const T = Math.max(W, H) * 1.05, z = Math.log2(cam.s) * .55 + 40, wrap = v => ((v % T) + T) % T - T / 2;
+  const moving = !calm.matches && (flight || Math.hypot(drift.vx, drift.vy) > 2);
+  ctx.lineCap = 'round';
   stars.forEach((layer, i) => {  // layers grow and recycle, so zooming always streams past stars
     const f = (z + i / stars.length) % 1, k = 2 ** f, fade = Math.sin(Math.PI * f);
-    const ox = cx * .35, oy = cy * .35;
-    for (const [x, y, r, a] of layer) {
-      const sx = ((((x * T - ox) % T) + T) % T - T / 2) * k + W / 2, sy = ((((y * T - oy) % T) + T) % T - T / 2) * k + H / 2;
-      if (sx < 0 || sy < 0 || sx > W || sy > H) continue;
-      ctx.globalAlpha = a * fade; ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.fill();
+    for (const [x, y, r, a, tint, ph] of layer) {
+      const sx = wrap(x * T - drift.x) * k + W / 2, sy = wrap(y * T - drift.y) * k + H / 2;
+      if (sx < -40 || sy < -40 || sx > W + 40 || sy > H + 40) continue;
+      const lx = drift.vx * k * 2.2 - (sx - W / 2) * grow * 1.6, ly = drift.vy * k * 2.2 - (sy - H / 2) * grow * 1.6, len = moving ? Math.hypot(lx, ly) : 0;
+      if (len > 3) {
+        ctx.globalAlpha = a * fade * .75; ctx.strokeStyle = '#dff1f5'; ctx.lineWidth = r * 1.3;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + lx, sy + ly); ctx.stroke();
+      } else {
+        const big = r > .95; ctx.globalAlpha = a * fade * (big ? .75 + .25 * Math.sin(time * 1.4 + ph) : 1);
+        const q = big ? r * 15 : r * 7; ctx.drawImage(starArt[tint], big ? 0 : 18, big ? 0 : 18, big ? 96 : 60, big ? 96 : 60, sx - q / 2, sy - q / 2, q, q);
+      }
     }
   });
   ctx.globalAlpha = 1;
@@ -158,12 +186,14 @@ function setLabel(el, x, y, alpha, on) {
 let last = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+  const gap = now - last, dt = Math.min(.05, gap / 1000 || 0); last = now;
   if (!systems.length) return;
+  // Struggling device: trade some sharpness for smooth motion.
+  if (gap < 200 && !renderer?.busy()) { slow = mix(slow, gap > 38 ? 1 : 0, .03); if (slow > .75 && quality > .55 && dpr > 1.2) { quality *= .8; slow = 0; refit(); } }
   orbitSpeed = calm.matches ? 0 : mix(orbitSpeed, level === 2 ? 0 : 1, 1 - Math.exp(-dt * 4));
   orbitTime += dt * orbitSpeed;
   if (flight) {
-    const t = clamp((now - flight.t0) / flight.ms, 0, 1), e = flight.out ? 1 - (1 - t) ** 3 : t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+    const t = clamp((now - flight.t0) / flight.ms, 0, 1), e = flight.ease ? flight.ease(t) : flight.out ? 1 - (1 - t) ** 3 : t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
     const [x, y, w] = flight.path(e);
     cam.ox = x; cam.oy = y; cam.s = W / w;
     if (t === 1) { Object.assign(cam, home0(flight.to)); flight = null; }
@@ -176,14 +206,17 @@ function frame(now) {
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#071318'; ctx.fillRect(0, 0, W, H);
-  drawStars(cx, cy);
+  if (!nebula && renderer?.artReady()) paintGas();
+  if (nebula) { gasFade = Math.min(1, gasFade + dt * .9); ctx.globalAlpha = gasFade; const nx = Math.sin(drift.x * .0011) * W * .07, ny = Math.sin(drift.y * .0011) * H * .07; ctx.drawImage(nebula, -W * .075 - nx, -H * .075 - ny, W * 1.15, H * 1.15); ctx.globalAlpha = 1; }
+  drawStars(cx, cy, time);
   const gw = W * 1.12 * S, gh = Math.max(200, H * .92) * S;
-  ctx.globalAlpha = .85 * (1 - g1 * .88); ctx.drawImage(galaxyArt, X(0) - gw / 2, Y(0) - gh / 2, gw, gh); ctx.globalAlpha = 1;
-  if (renderer) renderer.begin(time);
-  const draw = b => { b.x *= bodyScale; b.y *= bodyScale; b.r *= bodyScale; (renderer ? renderer.draw : paint)(b); };
+  ctx.globalAlpha = .85 * (1 - g1 * .88); if (gas) { const o = ctx.globalAlpha; ctx.globalAlpha = o * gasFade; ctx.drawImage(gas, X(0) - gw / 2, Y(0) - gh / 2, gw, gh); ctx.globalAlpha = o; } ctx.drawImage(galaxyArt, X(0) - gw / 2, Y(0) - gh / 2, gw, gh); ctx.globalAlpha = 1;
+  const hd = renderer && !renderer.failed();
+  if (hd) renderer.begin(time);
+  const draw = b => { b.x *= bodyScale; b.y *= bodyScale; b.r *= bodyScale; (hd ? renderer.draw : paint)(b); };
 
   for (const s of systems) {
-    s.vis = mix(s.vis, !sys || sys === s ? 1 : 0, 1 - Math.exp(-dt * 5));
+    s.vis = mix(s.vis, !sys || sys === s || (flight && flight.hop && level === 1) ? 1 : 0, 1 - Math.exp(-dt * 5));
     const x = X(s.x), y = Y(s.y), R = Rg * S * 1.5, v = Math.max(s.vis, 1 - g1);
     if (v > .02 && x + R * ax > 0 && x - R * ax < W && y + R * ay > 0 && y - R * ay < H) {
       const c = s.color.map(k => Math.round(k * 255));
@@ -191,7 +224,7 @@ function frame(now) {
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
       g.addColorStop(0, `rgba(${c},${.34 * v})`); g.addColorStop(.45, `rgba(${c},${.1 * v})`); g.addColorStop(1, `rgba(${c},0)`);
       ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R); ctx.restore();
-      ctx.strokeStyle = `rgba(253,246,234,${.26 * v * (1 - g2 * .7)})`; ctx.lineWidth = 1;
+      ctx.strokeStyle = `rgba(253,246,234,${.24 * v * (1 - g2 * .7)})`; ctx.lineWidth = .8;
       for (const p of s.planets) { ctx.beginPath(); ctx.ellipse(x, y, p.orbit * Rg * S * ax, p.orbit * Rg * S * ay, 0, 0, TAU); ctx.stroke(); }
       draw({ x, y, r: sunR() * S, style: 'sun', colors: [s.color], seed: s.seed, alpha: v * (1 - g2 * .45) });
     }
@@ -201,7 +234,7 @@ function frame(now) {
       if (v > .02) {
         const d = Math.hypot(s.x - wx, s.y - wy) || 1;
         const light = [mix((s.x - wx) / d * .8, -.55, g2), mix(-(s.y - wy) / d * .8, .5, g2), .72];
-        draw({ x: sx, y: sy, r: r * (hot === p ? 1.08 : 1), style: p.style, colors: p.colors, seed: p.seed, spin: time * .14 + p.seed, tilt: p.tilt, rings: p.rings, light, alpha: v });
+        draw({ x: sx, y: sy, r: r * (hot === p ? 1.08 : 1), key: p.key, glow: s.color, style: p.style, colors: p.colors, seed: p.seed, spin: time * .14 + p.seed, tilt: p.tilt, rings: p.rings, light, alpha: v });
       }
       const near = sys === s ? clamp(1 - Math.abs(Math.log(S / sysS)) * 1.9, 0, 1) : 0;
       setLabel(p.el, sx, sy + r * (p.rings ? 1.35 : 1.12) + 6, near, hot === p);
@@ -221,17 +254,28 @@ function zoomPath([x0, y0, w0], [x1, y1, w1]) {
   const f = t => { const s = t * S, u = w0 / (r2 * d1) * (ch * Math.tanh(rho * s + a0) - sh); return [x0 + u * dx, y0 + u * dy, w0 * ch / Math.cosh(rho * s + a0)]; };
   f.length_ = Math.abs(S); return f;
 }
-function flyCam(target, out, ms) {
-  const to = [target.ox, target.oy, W / target.s], path = zoomPath([cam.ox, cam.oy, W / cam.s], to);
+// Trip between neighbors: pull back until both are in view, glide across, dive in.
+function hopPath([x0, y0, w0], [x1, y1, w1]) {
+  const far = Math.hypot(x1 - x0, y1 - y0) / Math.max(w0, w1), lift = Math.log(level === 1 ? clamp(far * 1.45, 1.7, 2.6) : clamp(far * 1.5, 2.4, 4.6));
+  return t => {
+    const e = t * t * t * (t * (t * 6 - 15) + 10), side = Math.sin(Math.PI * e) * .1;   // slight curve, so it feels flown
+    return [mix(x0, x1, e) - (y1 - y0) * side, mix(y0, y1, e) + (x1 - x0) * side, Math.exp(mix(Math.log(w0), Math.log(w1), e) + Math.sin(Math.PI * t) ** 1.5 * lift)];
+  };
+}
+function flyCam(target, out, ms, hop) {
+  const to = [target.ox, target.oy, W / target.s];
+  if (hop && !calm.matches) { flight = { path: hopPath([cam.ox, cam.oy, W / cam.s], to), to, hop, ease: t => t, t0: performance.now(), ms: level === 1 ? 2000 : 1800 }; return; }
+  const path = zoomPath([cam.ox, cam.oy, W / cam.s], to);
   flight = { path, to, out, t0: performance.now(), ms: calm.matches ? 1 : ms || clamp(path.length_ * 1000, 380, 1500) };
 }
 function go(lv, s, p, opt = {}) {
   const [x0, y0] = level === 0 || sys ? anchor() : [0, 0];
   const moved = lv !== level || s !== sys || p !== planet;
   level = lv; sys = lv > 0 ? s : null; planet = lv > 1 ? p : null; hot = null;
+  if (planet) renderer?.sharpen(planet, side || W * dpr > 1000 ? 768 : 512);
   const [x1, y1] = anchor();
   cam.ox += x0 - x1; cam.oy += y0 - y1;
-  if (opt.jump) { flight = null; Object.assign(cam, home()); } else flyCam(home(), opt.out, opt.ms);
+  if (opt.jump) { flight = null; Object.assign(cam, home()); } else flyCam(home(), opt.out, opt.ms, opt.hop);
   if (moved || opt.jump) showUI(opt);
 }
 const goHome = () => go(level, sys, planet, { out: true });
@@ -241,6 +285,7 @@ function sibling(step, opt) {
   if (!level) return;
   if (list.length < 2) return goHome();
   const next = list[(i + step + list.length) % list.length];
+  opt = { ...opt, hop: true };
   level === 2 ? go(2, sys, next, opt) : go(1, next, null, opt);
 }
 
@@ -255,17 +300,30 @@ function postcard(p) {
   const dots = Array.from({ length: 34 }, () => `<circle cx="${(r() * 400).toFixed()}" cy="${(r() * 110).toFixed()}" r="${(.5 + r()).toFixed(1)}"/>`).join('');
   const awning = Array.from({ length: 10 }, (_, i) => `<path d="M${130 + i * 14} 118h14v13a7 7 0 0 1-14 0z" fill="${i % 2 ? '#fdf6ea' : sun}"/>`).join('');
   return `<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Drawing of ${esc(n)} on its own planet">
-  <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1c24"/><stop offset="1" stop-color="${sun}"/></linearGradient></defs>
-  <rect width="400" height="200" fill="url(#g1)"/><g fill="#fdf6ea">${dots}</g>
-  <circle cx="338" cy="62" r="25" fill="${d}"/><path d="M338 37a25 25 0 0 1 0 50 34 34 0 0 0 0-50" fill="#071318" opacity=".35"/>
-  <path d="M0 150Q70 112 150 142T300 134T400 146V200H0z" fill="${b}"/><path d="M0 150Q70 112 150 142T300 134T400 146V200H0z" fill="#071318" opacity=".45"/>
-  <path d="M0 176Q200 146 400 176V200H0z" fill="${a}"/><ellipse cx="62" cy="182" rx="20" ry="4" fill="${b}" opacity=".6"/><ellipse cx="338" cy="184" rx="26" ry="5" fill="${b}" opacity=".6"/>
-  <path d="M136 166h128l22 6H120z" fill="#071318" opacity=".35"/>
-  <rect x="136" y="96" width="128" height="72" rx="5" fill="#fdf6ea"/><path d="M228 96h31a5 5 0 0 1 5 5v62a5 5 0 0 1-5 5h-31z" fill="#071318" opacity=".14"/>
-  <rect x="146" y="126" width="66" height="28" rx="3" fill="#ffe3a0"/><path d="M179 126v28" stroke="#fdf6ea" stroke-width="3"/><rect x="224" y="126" width="28" height="42" rx="3" fill="${sun}"/><circle cx="246" cy="149" r="2" fill="#fdf6ea"/>
-  ${awning}<path d="M170 96V80M230 96V80" stroke="#0b1e25" stroke-width="5"/>
-  <rect x="${200 - w / 2}" y="44" width="${w}" height="40" rx="12" fill="#0b1e25" stroke="${sun}" stroke-width="3"/>
-  <text x="200" y="${64 + fs * .35}" text-anchor="middle" font-family="Titan One, Arial Rounded MT Bold, sans-serif" font-size="${fs}" fill="#fdf6ea">${esc(n)}</text></svg>`;
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050f14"/><stop offset=".55" stop-color="${sun}" stop-opacity=".45"/><stop offset=".85" stop-color="${sun}"/></linearGradient>
+    <radialGradient id="g2"><stop offset="0" stop-color="${sun}" stop-opacity=".75"/><stop offset="1" stop-color="${sun}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g3" cx=".32" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#02080b" stop-opacity=".9"/></radialGradient>
+    <linearGradient id="g4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".3" stop-color="#02080b" stop-opacity="0"/><stop offset="1" stop-color="#02080b" stop-opacity=".62"/></linearGradient>
+    <linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#b9b3ab"/></linearGradient>
+    <linearGradient id="g6" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6d2"/><stop offset="1" stop-color="#ffb84d"/></linearGradient>
+    <filter id="f1" x="-50%" y="-80%" width="200%" height="260%"><feGaussianBlur stdDeviation="7"/></filter><filter id="f2" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="2.4"/></filter>
+  </defs>
+  <rect width="400" height="200" fill="#050f14"/><rect width="400" height="200" fill="url(#g1)"/><g fill="#fff">${dots}</g>
+  <circle cx="338" cy="58" r="25" fill="${d}"/><circle cx="338" cy="58" r="25" fill="url(#g3)"/>
+  <path d="M0 146Q60 120 118 138T236 126T330 138T400 128V200H0z" fill="${b}" opacity=".55"/><path d="M0 146Q60 120 118 138T236 126T330 138T400 128V200H0z" fill="#050f14" opacity=".35"/>
+  <path d="M0 158Q70 128 150 150T300 144T400 154V200H0z" fill="${b}"/><path d="M0 158Q70 128 150 150T300 144T400 154V200H0z" fill="url(#g4)"/>
+  <path d="M0 176Q200 150 400 176V200H0z" fill="${a}"/><path d="M0 176Q200 150 400 176V200H0z" fill="url(#g4)"/>
+  <ellipse cx="200" cy="172" rx="150" ry="20" fill="url(#g2)"/><ellipse cx="185" cy="174" rx="70" ry="9" fill="#ffd98a" opacity=".5" filter="url(#f2)"/>
+  <path d="M132 167h136l26 8H112z" fill="#02080b" opacity=".45" filter="url(#f2)"/>
+  <rect x="136" y="96" width="128" height="72" rx="5" fill="url(#g5)"/><rect x="136" y="162" width="128" height="6" rx="2" fill="#02080b" opacity=".3"/>
+  <rect x="146" y="124" width="66" height="31" rx="3" fill="#ffc65c" filter="url(#f1)" opacity=".8"/><rect x="146" y="126" width="66" height="28" rx="3" fill="url(#g6)" stroke="#2b3338" stroke-width="1.6"/><path d="M179 126v28" stroke="#2b3338" stroke-width="1.6"/><path d="M150 152l12-24h7l-12 24zM184 152l12-24h4l-12 24z" fill="#fff" opacity=".45"/>
+  <rect x="224" y="126" width="28" height="42" rx="3" fill="${sun}"/><rect x="224" y="126" width="28" height="42" rx="3" fill="url(#g4)"/><rect x="229" y="131" width="18" height="16" rx="2" fill="url(#g6)"/><circle cx="247" cy="152" r="1.7" fill="#fff"/>
+  <path d="M130 131h140v5H130z" fill="#02080b" opacity=".28" filter="url(#f2)"/>${awning}<path d="M130 118h140v13H130z" fill="url(#g4)" opacity=".7"/>
+  <path d="M170 96V80M230 96V80" stroke="#1b262b" stroke-width="4"/>
+  <rect x="${200 - w / 2}" y="44" width="${w}" height="40" rx="12" fill="${sun}" filter="url(#f1)" opacity=".85"/>
+  <rect x="${200 - w / 2}" y="44" width="${w}" height="40" rx="12" fill="#081419" stroke="${sun}" stroke-width="2.4"/><rect x="${200 - w / 2 + 3}" y="47" width="${w - 6}" height="34" rx="9.5" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".7"/>
+  <g text-anchor="middle" font-family="Titan One, Arial Rounded MT Bold, sans-serif" font-size="${fs}"><text x="200" y="${64 + fs * .35}" fill="${sun}" filter="url(#f2)">${esc(n)}</text><text x="200" y="${64 + fs * .35}" fill="#fffaf0">${esc(n)}</text></g></svg>`;
 }
 
 function fillSheet(p) {
@@ -286,6 +344,7 @@ const touch = matchMedia('(pointer: coarse)').matches;
 function showUI(opt = {}) {
   document.documentElement.style.setProperty('--accent', sys ? sys.css : '#ff6f61');
   const [h1, p] = $('heading').children;
+  if (opt.hop && level === 1 && !calm.matches) $('heading').animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 0, offset: .55 }, { opacity: 1, transform: 'none' }], { duration: 1500, easing: 'ease-out' });
   h1.textContent = level ? sys.name : data.title || 'Our food galaxy';
   p.textContent = (level ? sys.description : data.subtitle) || '';
   $('heading').classList.toggle('off', level === 2);
@@ -299,9 +358,10 @@ function showUI(opt = {}) {
     $('prev').lastElementChild.textContent = list[(me.i - 1 + list.length) % list.length].name;
     $('next').firstElementChild.textContent = list[(me.i + 1) % list.length].name;
   }
-  if (level === 2) fillSheet(planet);
-  sheet.classList.toggle('on', level === 2); sheet.inert = level !== 2;
-  if (level === 2 && !opt.keepFocus) $('name').focus({ preventScroll: true });
+  clearTimeout(sheetTimer);
+  const arrive = () => { fillSheet(planet); sheet.classList.add('on'); sheet.inert = false; if (!opt.keepFocus) $('name').focus({ preventScroll: true }); };
+  if (level !== 2 || (opt.hop && !calm.matches)) { sheet.classList.remove('on'); sheet.inert = true; }
+  if (level === 2) { if (opt.hop && !calm.matches) sheetTimer = setTimeout(arrive, 1150); else arrive(); }
   const key = level === 2 ? planet.key : level ? sys.key : '';
   if (location.hash.slice(1) !== key) location.hash = key;  // so the phone's Back button zooms out
 }
@@ -309,7 +369,8 @@ function readHash(jump) {
   const key = location.hash.slice(1);
   if (key === (level === 2 ? planet.key : level ? sys.key : '') && !jump) return;
   const p = systems.flatMap(s => s.planets).find(q => q.key === key), s = p ? p.sys : systems.find(q => q.key === key);
-  go(p ? 2 : s ? 1 : 0, s || null, p || null, { jump });
+  const lv = p ? 2 : s ? 1 : 0;
+  go(lv, s || null, p || null, { jump, hop: !jump && lv > 0 && lv === level && (lv === 1 || p.sys === sys) });
 }
 
 // ---------- gestures ----------
@@ -419,6 +480,7 @@ function start(json) {
     labelBox.append(b.el);
   }
   document.fonts?.ready.then(() => systems.flatMap(s => [s, ...s.planets]).forEach(b => { b.el._w = 0; }));
+  renderer?.prepare(systems.flatMap(s => s.planets));
   resize();
   if (location.hash.length > 1) readHash(true);
   else { showUI(); cam.s = .22; flyCam(home(), true, 2200); }

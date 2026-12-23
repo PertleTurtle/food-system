@@ -19,7 +19,7 @@ Restaurant:
 | `favorite`, `price` | Optional: "What to order" and the $ signs |
 | `link` | Button link. Optional `linkLabel` changes the button text |
 | `image` | A file such as `images/sushi.jpg`, or a full web address. Empty shows a drawn diner |
-| `planet.style` | `bands`, `craters`, `swirl`, `marble`, `continents`, `waffle`, `glaze`, `pizza`, `burger`, `egg`, `crispy`, `pancakes`, `bowl` |
+| `planet.style` | `bands`, `craters`, `swirl`, `marble`, `continents`, `waffle`, `glaze`, `pizza`, `burger`, `egg`, `crispy`, `pancakes`, `bowl`, `curd` |
 | `planet.colors` | Four colors like `#ff8a5c` |
 | `planet.size` | 0.4 to 1.4 |
 | `planet.rings` | `true` for rings |
